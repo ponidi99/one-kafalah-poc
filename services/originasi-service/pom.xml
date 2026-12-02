@@ -19,7 +19,21 @@
 		<java.version>21</java.version>
 		<!-- springdoc 3.x = Boot 4 (2.x hanya untuk Boot 3). 3.2.1 dibangun di atas Boot 4.2.0. -->
 		<springdoc.version>3.2.1</springdoc.version>
+		<!-- Apache KIE Drools 10.x (Apache-2.0); 10.2.0 = rilis terbaru di Maven Central (Des 2026). -->
+		<drools.version>10.2.0</drools.version>
 	</properties>
+
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.drools</groupId>
+				<artifactId>drools-bom</artifactId>
+				<version>${drools.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<dependencies>
 		<dependency>
@@ -55,6 +69,15 @@
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>${springdoc.version}</version>
+		</dependency>
+		<!-- Drools: rules permohonan (src/main/resources/rules/permohonan.drl), KieBase dibangun sekali saat start. -->
+		<dependency>
+			<groupId>org.drools</groupId>
+			<artifactId>drools-engine</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.drools</groupId>
+			<artifactId>drools-mvel</artifactId>
 		</dependency>
 		<!-- Cache Connection Registry (versi dikelola Boot). -->
 		<dependency>

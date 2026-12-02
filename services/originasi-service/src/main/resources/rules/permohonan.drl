@@ -1,0 +1,107 @@
+package id.co.pgi.onekafalah.originasi.rules;
+
+// Rules permohonan penjaminan (docs/01 §5.3). Semua ambang dibaca dari PksParams versi aktif – tidak ada angka di sini.
+// Setiap rule menulis satu HasilRule (lulus/gagal) agar frontend bisa menampilkan checklist lengkap R01–R06.
+
+import id.co.pgi.onekafalah.originasi.domain.permohonan.PermohonanFakta;
+import id.co.pgi.onekafalah.originasi.domain.permohonan.SisaUcl;
+import id.co.pgi.onekafalah.originasi.domain.permohonan.BlacklistHit;
+import id.co.pgi.onekafalah.originasi.domain.permohonan.KeputusanRules;
+import id.co.pgi.onekafalah.originasi.domain.pks.PksParams;
+import id.co.pgi.onekafalah.originasi.domain.permohonan.Rupiah;
+
+rule "R01 PKS aktif dan tanggal akad dalam masa berlaku"
+when
+    $f : PermohonanFakta()
+    $k : KeputusanRules()
+then
+    boolean ok = $f.isPksAktif()
+        && !$f.getTanggalAkad().isBefore($f.getPksTanggalAwal())
+        && !$f.getTanggalAkad().isAfter($f.getPksTanggalAkhir());
+    $k.tambah("R01", ok, ok ? "PKS aktif dan tanggal akad dalam masa berlaku"
+        : "PKS tidak aktif atau tanggal akad di luar masa berlaku PKS (" + $f.getPksTanggalAwal() + " s.d. " + $f.getPksTanggalAkhir() + ")");
+end
+
+rule "R02 Plafond dalam rentang PKS"
+when
+    $f : PermohonanFakta()
+    $p : PksParams()
+    $k : KeputusanRules()
+then
+    boolean ok = $f.getPlafond().compareTo($p.minPlafond()) >= 0 && $f.getPlafond().compareTo($p.maxPlafond()) <= 0;
+    $k.tambah("R02", ok, "Plafond " + (ok ? "dalam" : "di luar") + " rentang PKS ("
+        + Rupiah.format($p.minPlafond()) + " – " + Rupiah.format($p.maxPlafond()) + ")");
+end
+
+rule "R03 Tenor maksimal"
+when
+    $f : PermohonanFakta()
+    $p : PksParams()
+    $k : KeputusanRules()
+then
+    boolean ok = $f.getTenorBulan() <= $p.maxTenorBulan();
+    $k.tambah("R03", ok, "Tenor " + $f.getTenorBulan() + " bulan " + (ok ? "≤" : ">") + " maksimal " + $p.maxTenorBulan() + " bulan");
+end
+
+rule "R04 Sisa UCL cukup"
+when
+    $f : PermohonanFakta()
+    $u : SisaUcl()
+    $k : KeputusanRules()
+then
+    boolean ok = $u.getNilai().compareTo($f.getNilaiPenjaminan()) >= 0;
+    $k.tambah("R04", ok, "Sisa UCL " + Rupiah.format($u.getNilai()) + (ok ? " ≥ " : " < ") + "nilai penjaminan "
+        + Rupiah.format($f.getNilaiPenjaminan()));
+end
+
+rule "R05 NIK tidak di blacklist SHS"
+when
+    $f : PermohonanFakta()
+    not BlacklistHit()
+    $k : KeputusanRules()
+then
+    $k.tambah("R05", true, "NIK tidak terdaftar di blacklist SHS");
+end
+
+rule "R05 NIK di blacklist SHS"
+when
+    $b : BlacklistHit()
+    $k : KeputusanRules()
+then
+    $k.tambah("R05", false, "SHS belum lunas (saldo " + Rupiah.format($b.getSaldoShs()) + ")");
+end
+
+rule "R06 Jenis CAC"
+when
+    $f : PermohonanFakta()
+    $p : PksParams()
+    $k : KeputusanRules()
+    eval( $p.jenisPengajuan().contains("CAC") && $f.getPlafond().compareTo($p.batasPlafonCac()) <= 0 )
+then
+    $k.setJenis("CAC");
+    $k.tambah("R06", true, "Plafond ≤ batas CAC " + Rupiah.format($p.batasPlafonCac()) + " → CAC");
+end
+
+rule "R06 Jenis CBC"
+when
+    $f : PermohonanFakta()
+    $p : PksParams()
+    $k : KeputusanRules()
+    eval( !($p.jenisPengajuan().contains("CAC") && $f.getPlafond().compareTo($p.batasPlafonCac()) <= 0)
+          && $p.jenisPengajuan().contains("CBC") )
+then
+    $k.setJenis("CBC");
+    $k.tambah("R06", true, $p.jenisPengajuan().contains("CAC")
+        ? "Plafond > batas CAC " + Rupiah.format($p.batasPlafonCac()) + " → CBC" : "PKS hanya mengizinkan CBC → CBC");
+end
+
+rule "R06 Jenis tidak diizinkan"
+when
+    $f : PermohonanFakta()
+    $p : PksParams()
+    $k : KeputusanRules()
+    eval( !($p.jenisPengajuan().contains("CAC") && $f.getPlafond().compareTo($p.batasPlafonCac()) <= 0)
+          && !$p.jenisPengajuan().contains("CBC") )
+then
+    $k.tambah("R06", false, "Plafond > batas CAC " + Rupiah.format($p.batasPlafonCac()) + " dan PKS tidak mengizinkan CBC");
+end

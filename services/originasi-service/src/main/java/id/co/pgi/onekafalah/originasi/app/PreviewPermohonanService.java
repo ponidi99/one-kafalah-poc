@@ -38,8 +38,22 @@ public class PreviewPermohonanService {
 
 	public PreviewHasil preview(PreviewInput in) {
 		PksService.PksAktif aktif = pksService.aktif(in.pksId());
-		PksParams p = mapper.treeToValue(aktif.params(), PksParams.class);
+		PksParams p = params(aktif);
+		HitungResponse h = hitung(aktif, p, in);
+		return new PreviewHasil(aktif.pksId(), aktif.nomorPks(), aktif.versi(), p.jenisUntuk(in.plafond()),
+				in.plafond(), in.tenorBulan(), h.nilaiPenjaminan(), h.ijk(), h.biayaMeterai(), h.biayaAdministrasi(),
+				h.serviceCharge(), h.jadwal());
+	}
 
+	PksParams params(PksService.PksAktif aktif) {
+		return mapper.treeToValue(aktif.params(), PksParams.class);
+	}
+
+	/**
+	 * Panggil engine IJK dengan params PKS versi {@code aktif}. Dipakai preview dan submit (snapshot versi yang sama
+	 * dengan yang disimpan di permohonan).
+	 */
+	HitungResponse hitung(PksService.PksAktif aktif, PksParams p, PreviewInput in) {
 		// Aturan docs/02 §2: skemaAngsuran wajib bila OUTSTANDING; marginPerTahun wajib bila skema ANUITAS.
 		boolean outstanding = p.metodeIjk() == PksParams.MetodeIjk.OUTSTANDING;
 		if (outstanding && p.skemaAngsuran() == null) {
@@ -50,12 +64,8 @@ public class PreviewPermohonanService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
 					"marginPerTahun wajib diisi: PKS " + aktif.nomorPks() + " memakai skema ANUITAS.");
 		}
-
-		HitungResponse h = ijkClient.hitung(new HitungRequest(in.plafond(), in.tenorBulan(), in.marginPerTahun(),
+		return ijkClient.hitung(new HitungRequest(in.plafond(), in.tenorBulan(), in.marginPerTahun(),
 				new HitungRequest.Params(p.coverage(), p.metodeIjk(), outstanding ? p.skemaAngsuran() : null,
 						p.tarifIjkPerTahun(), p.biayaMeterai(), p.biayaAdministrasi())));
-		return new PreviewHasil(aktif.pksId(), aktif.nomorPks(), aktif.versi(), p.jenisUntuk(in.plafond()),
-				in.plafond(), in.tenorBulan(), h.nilaiPenjaminan(), h.ijk(), h.biayaMeterai(), h.biayaAdministrasi(),
-				h.serviceCharge(), h.jadwal());
 	}
 }

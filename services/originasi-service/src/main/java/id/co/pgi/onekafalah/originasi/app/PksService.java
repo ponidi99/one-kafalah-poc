@@ -134,6 +134,11 @@ public class PksService {
 		return mapper.writeValueAsString(s);
 	}
 
+	/** Nomor versi untuk {@code pks_versi.id} (null bila tidak ada). */
+	Integer versiDari(Long pksVersiId) {
+		return versiRepository.findById(pksVersiId).map(PksVersi::getVersi).orElse(null);
+	}
+
 	PksVersi versiAktif(Long pksId) {
 		return versiRepository.findByPksIdAndStatus(pksId, StatusVersi.AKTIF)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,

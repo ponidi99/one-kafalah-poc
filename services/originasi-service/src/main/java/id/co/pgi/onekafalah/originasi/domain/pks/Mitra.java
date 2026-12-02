@@ -22,6 +22,13 @@ public class Mitra {
 	@Column(nullable = false, length = 30)
 	private String jenis;
 
+	/** Kunci H2H POC (dummy). */
+	@Column(name = "api_key", length = 80)
+	private String apiKey;
+
+	@Column(nullable = false)
+	private boolean aktif = true;
+
 	protected Mitra() {
 	}
 
@@ -30,6 +37,10 @@ public class Mitra {
 		this.kode = kode;
 		this.nama = nama;
 		this.jenis = jenis;
+	}
+
+	public boolean isAktif() {
+		return aktif;
 	}
 
 	public Long getId() {

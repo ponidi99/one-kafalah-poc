@@ -41,8 +41,8 @@ Pola draft/submit/approve yang sama dipakai untuk matriks dan koneksi (`/api/kon
 
 ### Penjaminan
 | POST | `/api/permohonan/preview` | Hitung tanpa simpan (memanggil `sertifikat-ijk /api/ijk/hitung` dengan params PKS aktif). Body = request permohonan (wajib `pksId, plafond, tenorBulan`; `marginPerTahun` wajib bila PKS OUTSTANDING/ANUITAS → selain itu 400). Response = respons `/api/ijk/hitung` + `pksId, nomorPks, pksVersi, jenis (CAC/CBC), plafond, tenorBulan`; engine tak terjangkau → 502 |
-| POST | `/api/permohonan` | Submit (web) |
-| POST | `/api/h2h/v1/permohonan` | Submit H2H, header `X-API-Key: demo-bsn-key` |
+| POST | `/api/permohonan` | Submit (web), 201. Tanpa `X-User` → 401. IFG ID gagal → 502 (tidak ada yang disimpan) |
+| POST | `/api/h2h/v1/permohonan` | Submit H2H, header `X-API-Key: demo-bsn-key` (= `mitra.api_key`); key salah → 401, PKS bukan milik mitra → 403 |
 | GET | `/api/permohonan?status=` | Daftar |
 | GET | `/api/permohonan/{id}` | Detail + hasil rules + riwayat persetujuan |
 | GET | `/api/tugas?role=` | Inbox tugas Flowable untuk role |
@@ -59,6 +59,7 @@ Response (ringkas):
   "nilaiPenjaminan": 225000000, "ijk": 4836520, "serviceCharge": 4896520,
   "hasilRules": [{ "kode": "R06", "lulus": true, "pesan": "Plafond ≤ batas CAC → CAC" }], "pksVersi": 1 }
 ```
+`hasilRules` selalu berisi R01–R06 (lulus/gagal, urut kode). Nomor `PRM/{CABANG}/{YYYY}/{SEQ6}`. Event `penjaminan.disetujui` (key = `permohonanId`) hanya untuk status `DISETUJUI`.
 
 ### Lain-lain
 | GET | `/api/ods/nasabah?nik=` | Baca dari koneksi `ODS_SOURCE` aktif; response menyertakan `sumber` (nama database) |
