@@ -15,14 +15,22 @@ Setiap service menyediakan Swagger UI di `/swagger-ui.html` dan health di `/actu
 | POST | `/api/pks/{pksId}/draft` | Body `{ "params": {...}, "berlakuMulai": "2026-12-08", "catatan": "..." }` → versi `DRAFT` |
 | POST | `/api/konfigurasi/draft/{draftId}/submit` | `DRAFT` → `MENUNGGU_PERSETUJUAN` |
 | POST | `/api/konfigurasi/draft/{draftId}/approve` | → `AKTIF`, versi lama `NONAKTIF`, audit + `config.changed` |
-| POST | `/api/konfigurasi/draft/{draftId}/reject` | → `DITOLAK` |
+| POST | `/api/konfigurasi/draft/{draftId}/reject` | Body opsional `{ "catatan": "..." }` → `DITOLAK` |
+| GET | `/api/konfigurasi/draft?status=&tipe=` | Daftar draft (inbox approver), terbaru dulu |
+| GET | `/api/konfigurasi/draft/{draftId}` | Detail draft: `payload` dan `sebelum` (untuk diff) |
 
 Pola draft/submit/approve yang sama dipakai untuk matriks dan koneksi (`/api/konfigurasi/draft/...` generik dengan `tipe`).
+- Draft PKS: `params` boleh sebagian, digabung di atas params versi aktif lalu divalidasi (kunci tak dikenal → 400).
+  `payload` draft = `{ params (lengkap), berlakuMulai, catatan }`; versi baru AKTIF saat approve.
+- Draft respons: `{ id, tipe, referensi, status, payload, sebelum, hasilUji, dibuatOleh, dibuatPada, diputusOleh, diputusPada, catatan }`.
+- Buat draft/submit: role `ADMIN_KONFIGURASI`; approve/reject: role `APPROVER_KONFIGURASI` dan bukan pembuat draft
+  (maker-checker) → selain itu **403**. Status draft tidak sesuai (approve/reject butuh `MENUNGGU_PERSETUJUAN`,
+  submit butuh `DRAFT`) → **409**.
 
 ### Konfigurasi – Matriks kewenangan
 | GET | `/api/matriks?proses=PENJAMINAN\|KLAIM` | Baris aktif |
-| POST | `/api/matriks/draft` | Body `{ "proses": "PENJAMINAN", "baris": [{ "level": 3, "jabatan": "KEPALA_WILAYAH", "nilaiMin": 150000000 }] }` |
-| GET | `/api/matriks/levels?proses=PENJAMINAN&nilai=225000000` | Level yang dibutuhkan (dipakai klaim-service) |
+| POST | `/api/matriks/draft` | Body `{ "proses": "PENJAMINAN", "baris": [{ "level": 3, "jabatan": "KEPALA_WILAYAH", "nilaiMin": 150000000 }], "catatan": "..." }` – `baris` digabung per `level` di atas baris aktif |
+| GET | `/api/matriks/levels?proses=PENJAMINAN&nilai=225000000` | Level yang dibutuhkan `[{level, jabatan, nilaiMin}]` (dipakai klaim-service) |
 
 ### Konfigurasi – Connection Registry
 | GET | `/api/koneksi` | Semua koneksi + draft |
@@ -109,7 +117,7 @@ Envelope semua event:
 |---|---|---|---|
 | `penjaminan.disetujui` | originasi | sertifikat-ijk | permohonanId, nomorPermohonan, pksId, pksVersi, jenis, kodeCabang, asalData, terjamin {nik, nama, cif}, plafond, tenorBulan, coverage, nilaiPenjaminan, ijk, biayaMeterai, biayaAdministrasi, tanggalMulai, tanggalAkhir, formatNomorSertifikat, klaimParams {minKolektibilitasKlaim, minHariTunggakanKlaim, daluwarsaKlaimHari, formatNomorSkKlaim} |
 | `sertifikat.terbit` | sertifikat-ijk | klaim | nomorSertifikat, permohonanId, nik, nama, kodeCabang, asalData, nilaiPenjaminan, coverage, tanggalMulai, tanggalAkhir, statusIjk, klaimParams |
-| `config.changed` | originasi | semua | tipe (PKS/MATRIKS/KONEKSI), kode, versi |
+| `config.changed` | originasi | semua | tipe (PKS/MATRIKS/KONEKSI), kode (pksId sebagai string / proses / kode koneksi), versi. Key Kafka `tipe:kode` |
 | **topic FAH aktif** (`FAH_TOPIC`, seed `fah.jurnal.v1`) | sertifikat-ijk, klaim | FAH (disimulasikan, dilihat di Kafka Console) | jenisTransaksi (`PIUTANG_IJK`/`PENERIMAAN_IJK`/`UTANG_KLAIM`), referensi, tanggal, asalData, baris [{coa, posisi D/K, jumlah}] |
 
 Mapping COA (dummy, di `application.yml` masing-masing):
