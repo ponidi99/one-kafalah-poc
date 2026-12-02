@@ -31,6 +31,10 @@ spring:
       acks: all
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:                     # broker mati tidak boleh menggantung scheduler outbox (kirim ditunggu 5 s)
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
     consumer:
       group-id: ${spring.application.name}
       auto-offset-reset: earliest
@@ -65,3 +69,12 @@ logging:
 
 onekafalah:
   originasi-url: ${ORIGINASI_URL:http://localhost:8081}
+  fah:
+    topic-default: fah.jurnal.v1      # dipakai bila Connection Registry FAH_TOPIC tidak terbaca (404/timeout)
+  coa:                                # mapping COA dummy, docs/02 §4
+    piutang-ijk:
+      debit:  { kode: "1.1.3.01", nama: "Piutang IJK" }
+      kredit: { kode: "2.1.5.01", nama: "Pendapatan IJK Ditangguhkan" }
+    penerimaan-ijk:
+      debit:  { kode: "1.1.1.02", nama: "Bank" }
+      kredit: { kode: "1.1.3.01", nama: "Piutang IJK" }

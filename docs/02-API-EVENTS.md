@@ -34,7 +34,7 @@ Pola draft/submit/approve yang sama dipakai untuk matriks dan koneksi (`/api/kon
 
 ### Konfigurasi – Connection Registry
 | GET | `/api/koneksi` | Semua koneksi + draft |
-| GET | `/api/koneksi/{kode}/aktif` | Koneksi aktif (tanpa secret) – dipakai service lain |
+| GET | `/api/koneksi/{kode}/aktif` | Koneksi aktif (tanpa secret) – dipakai service lain; minimal `{ kode, tipe, url, versi }` (untuk `KAFKA_TOPIC`, `url` = nama topic) |
 | POST | `/api/koneksi/{kode}/draft` | Body `{ "url": "...", "username": "...", "secretRef": "ODS_PASSWORD", "timeoutMs": 3000, "retry": 2 }` |
 | POST | `/api/koneksi/draft/{draftId}/test` | Hasil `{ "sukses": true, "latencyMs": 42, "pesan": "OK" }`, disimpan di draft |
 | POST | `/api/konfigurasi/draft/{draftId}/approve` | Ditolak (409) bila test terakhir tidak sukses |
@@ -73,7 +73,7 @@ Endpoint B mengembalikan prefix `CIF-B-` dan `"sumber": "IFG-ID-B"`. Health: `GE
 |---|---|---|
 | POST | `/api/ijk/hitung` | Stateless. Body di bawah |
 | GET | `/api/tagihan-ijk?status=` | Daftar tagihan |
-| POST | `/api/tagihan-ijk/{id}/bayar` | Simulasi IFG Pay → LUNAS → terbitkan sertifikat |
+| POST | `/api/tagihan-ijk/{id}/bayar` | Simulasi IFG Pay → LUNAS → terbitkan sertifikat. Respons `{ tagihanId, status, referensiBayar, nomorSertifikat }`; 404 bila tidak ada, 409 bila sudah `LUNAS` |
 | GET | `/api/sertifikat` / `/api/sertifikat/{nomor}` | Daftar / detail (`nomor` URL-encoded) |
 | GET | `/api/sertifikat/{nomor}/pdf` | PDF Sertifikat Kafalah |
 | GET | `/api/outbox` | Event yang sudah dipublikasikan (untuk layar monitor) |
@@ -88,6 +88,9 @@ Endpoint B mengembalikan prefix `CIF-B-` dan `"sumber": "IFG-ID-B"`. Health: `GE
 { "nilaiPenjaminan": 225000000, "ijk": 4836520, "biayaMeterai": 10000, "biayaAdministrasi": 50000,
   "serviceCharge": 4896520, "jadwal": [{ "bulan": 1, "outstandingAwal": 300000000, "ijkBulan": 375000 }] }
 ```
+Tagihan dibuat dari `penjaminan.disetujui` (idempoten per `eventId`, satu tagihan per `permohonanId`):
+`totalTagihan = ijk + biayaMeterai + biayaAdministrasi` (= service charge), status `BELUM_BAYAR`.
+
 `params.skemaAngsuran` wajib bila `metodeIjk = OUTSTANDING`; `marginPerTahun` wajib bila skema `ANUITAS` (selain itu 400 problem+json).
 Nominal hasil dalam rupiah utuh; baris `jadwal` dibulatkan untuk tampilan, `ijk` = jumlah nilai bulanan sebelum dibulatkan.
 
@@ -121,6 +124,11 @@ Envelope semua event:
 | `sertifikat.terbit` | sertifikat-ijk | klaim | nomorSertifikat, permohonanId, nik, nama, kodeCabang, asalData, nilaiPenjaminan, coverage, tanggalMulai, tanggalAkhir, statusIjk, klaimParams |
 | `config.changed` | originasi | semua | tipe (PKS/MATRIKS/KONEKSI), kode (pksId sebagai string / proses / kode koneksi), versi. Key Kafka `tipe:kode` |
 | **topic FAH aktif** (`FAH_TOPIC`, seed `fah.jurnal.v1`) | sertifikat-ijk, klaim | FAH (disimulasikan, dilihat di Kafka Console) | jenisTransaksi (`PIUTANG_IJK`/`PENERIMAAN_IJK`/`UTANG_KLAIM`), referensi, tanggal, asalData, baris [{coa, posisi D/K, jumlah}] |
+
+Event jurnal: `eventType` `JurnalFah`, key Kafka = `referensi` (nomor permohonan / sertifikat / klaim). `baris` selalu
+satu D dan satu K dengan jumlah sama, tiap baris `{coa, namaAkun, posisi, jumlah}`. Jumlah `PIUTANG_IJK` dan
+`PENERIMAAN_IJK` = `ijk` (tanpa meterai dan administrasi). Topic dibaca dari registry saat publish; bila
+`GET /api/koneksi/FAH_TOPIC/aktif` gagal (404/timeout), producer memakai default `fah.jurnal.v1` dari `application.yml`.
 
 Mapping COA (dummy, di `application.yml` masing-masing):
 | Jenis | Debit | Kredit |

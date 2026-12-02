@@ -47,4 +47,13 @@ class ApplicationConfigTest {
 		assertThat(props.getProperty("management.endpoint.health.probes.enabled")).isEqualTo("true");
 		assertThat(props.getProperty("server.shutdown")).isEqualTo("graceful");
 	}
+
+	@Test
+	void topicFahDefaultDanCoaDocs02() {
+		assertThat(props.getProperty("onekafalah.fah.topic-default")).isEqualTo("fah.jurnal.v1");
+		assertThat(props.getProperty("onekafalah.coa.piutang-ijk.debit.kode")).isEqualTo("1.1.3.01");
+		assertThat(props.getProperty("onekafalah.coa.piutang-ijk.kredit.kode")).isEqualTo("2.1.5.01");
+		assertThat(props.getProperty("onekafalah.coa.penerimaan-ijk.debit.kode")).isEqualTo("1.1.1.02");
+		assertThat(props.getProperty("onekafalah.coa.penerimaan-ijk.kredit.kode")).isEqualTo("1.1.3.01");
+	}
 }

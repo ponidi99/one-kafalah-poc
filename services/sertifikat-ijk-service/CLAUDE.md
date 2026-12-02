@@ -13,8 +13,13 @@ Key design points
   and journal PENERIMAAN_IJK.
 - Certificate number from `formatNomorSertifikat` tokens `{CABANG} {YYYY} {MM} {SEQ6}`; sequence per resolved prefix in
   `nomor_urut` (SELECT … FOR UPDATE).
-- FAH topic = Connection Registry `FAH_TOPIC` (GET `${ORIGINASI_URL}/api/koneksi/FAH_TOPIC/aktif`, Caffeine cache,
-  evicted on `config.changed`). Resolve the topic when publishing, not when writing the outbox row.
+- FAH topic = Connection Registry `FAH_TOPIC` (GET `${ORIGINASI_URL}/api/koneksi/FAH_TOPIC/aktif`, in-memory cache in
+  `FahTopicResolver`, evicted on `config.changed` KONEKSI; registry 404/timeout → `onekafalah.fah.topic-default`, WARN
+  once). Resolve the topic when publishing, not when writing the outbox row: journal rows are written with topic
+  `FAH_TOPIC` (`OutboxWriter.TOPIC_FAH`) and the publisher stores the real topic on the row once sent.
+- Outbox writer/publisher are copied from originasi (commit 8c82cbd) on purpose – no shared library.
+- Certificate issuance hook: `app/PenerbitanSertifikat` (called inside the bayar transaction). Until B3 the placeholder
+  `PenerbitanSertifikatBelumTersedia` returns `null`; B3 replaces it.
 - PDF: JasperReports 7 `reports/sertifikat_kafalah.jrxml` (JRXML 7 format – see root CLAUDE.md pitfalls), embed DejaVu
   fonts (font extension) so it renders in the OpenShift pod; check the PDF on the Route right after the first deploy.
   Footer text: "Dokumen POC – data dummy".
