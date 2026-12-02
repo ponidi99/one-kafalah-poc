@@ -1,6 +1,8 @@
 # Infra POC One Kafalah di OpenShift: PostgreSQL 17, Apache Kafka 3.9 (KRaft, 1 node), Redpanda Console, WireMock IFG ID.
 # Dipasang oleh scripts/ocp/bootstrap.sh, yang juga:
 #  - mengimpor image ke ImageStream lokal (lookup lokal aktif) sehingga "postgres:17" dll. ditarik dari registry internal,
+#    dan anotasi image.openshift.io/triggers di tiap Deployment me-resolve image ke ImageStreamTag itu (tidak bergantung
+#    pada image lookup; bila tag diimpor/mirror ulang, Deployment otomatis rollout),
 #  - membuat ConfigMap postgres-init (infra/postgres) dan wiremock-ifgid-mappings (infra/wiremock/ifgid/mappings),
 #  - memberi SCC anyuid ke ServiceAccount onekafalah-infra (image infra memakai UID bawaannya; butuh cluster-admin).
 # Nama Service sama dengan hostname di Docker Compose dan data seed Connection Registry.
@@ -42,6 +44,8 @@ metadata:
     app.kubernetes.io/part-of: one-kafalah
     app.kubernetes.io/component: database
     app.openshift.io/runtime: postgresql
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"postgres:17"},"fieldPath":"spec.template.spec.containers[?(@.name==\"postgres\")].image"}]'
 spec:
   replicas: 1
   strategy: {type: Recreate}
@@ -109,6 +113,8 @@ metadata:
     app.kubernetes.io/part-of: one-kafalah
     app.kubernetes.io/component: messaging
     app.openshift.io/runtime: apache
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"kafka:3.9.0"},"fieldPath":"spec.template.spec.containers[?(@.name==\"kafka\")].image"}]'
 spec:
   replicas: 1
   strategy: {type: Recreate}
@@ -184,6 +190,7 @@ metadata:
     app.kubernetes.io/part-of: one-kafalah
     app.kubernetes.io/component: monitoring
   annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"redpanda-console:v2.8.0"},"fieldPath":"spec.template.spec.containers[?(@.name==\"console\")].image"}]'
     app.openshift.io/connects-to: '[{"apiVersion":"apps/v1","kind":"Deployment","name":"kafka"}]'
 spec:
   replicas: 1
@@ -240,6 +247,8 @@ metadata:
     app: wiremock-ifgid
     app.kubernetes.io/part-of: one-kafalah
     app.kubernetes.io/component: simulator
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"wiremock:3.9.1"},"fieldPath":"spec.template.spec.containers[?(@.name==\"wiremock\")].image"}]'
 spec:
   replicas: 1
   strategy: {type: Recreate, rollingUpdate: null}
