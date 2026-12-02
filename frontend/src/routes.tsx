@@ -1,0 +1,42 @@
+import { Navigate, Route, Routes } from 'react-router';
+import type { ReactNode } from 'react';
+import { RequireAuth, useAuth } from './auth/AuthContext';
+import AppLayout from './layout/AppLayout';
+import LoginPage from './pages/LoginPage';
+import {
+  AuditPage, DashboardPage, EventFahPage, IntegrasiPage, KlaimPage, KoneksiPage, MatriksPage, NotFoundPage,
+  PermohonanBaruPage, PermohonanListPage, PksPage,
+} from './pages/pages';
+
+/** Mitra hanya boleh membuka halaman permohonan; halaman lain diarahkan ke "Permohonan Baru". */
+function Internal({ children }: { children: ReactNode }) {
+  const { hasRole } = useAuth();
+  return hasRole('MITRA') ? <Navigate to="/penjaminan/baru" replace /> : <>{children}</>;
+}
+
+export default function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+        <Route index element={<Internal><DashboardPage /></Internal>} />
+        <Route path="penjaminan" element={<PermohonanListPage />} />
+        <Route path="penjaminan/baru" element={<PermohonanBaruPage />} />
+        <Route path="klaim" element={<Internal><KlaimPage /></Internal>} />
+        <Route path="konfigurasi">
+          <Route index element={<Navigate to="pks" replace />} />
+          <Route path="pks" element={<Internal><PksPage /></Internal>} />
+          <Route path="matriks" element={<Internal><MatriksPage /></Internal>} />
+          <Route path="koneksi" element={<Internal><KoneksiPage /></Internal>} />
+        </Route>
+        <Route path="monitor">
+          <Route index element={<Navigate to="audit" replace />} />
+          <Route path="audit" element={<Internal><AuditPage /></Internal>} />
+          <Route path="integrasi" element={<Internal><IntegrasiPage /></Internal>} />
+          <Route path="event-fah" element={<Internal><EventFahPage /></Internal>} />
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}

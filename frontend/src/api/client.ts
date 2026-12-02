@@ -1,0 +1,52 @@
+import axios, { AxiosError } from 'axios';
+import { readSession } from '../auth/session';
+
+// Selalu path relatif: /api/<layanan>/... (Vite proxy di dev, nginx di cluster).
+export const http = axios.create({ baseURL: '/api', timeout: 30000 });
+
+export function newCorrelationId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+http.interceptors.request.use((config) => {
+  const s = readSession();
+  if (s) {
+    config.headers.set('X-User', s.user);
+    config.headers.set('X-Roles', s.roles.join(','));
+  }
+  if (!config.headers.has('X-Correlation-Id')) config.headers.set('X-Correlation-Id', newCorrelationId());
+  return config;
+});
+
+interface ProblemDetail {
+  title?: string;
+  detail?: string;
+  status?: number;
+}
+
+/** Pesan error yang ramah dari RFC 7807 / error jaringan. */
+export function pesanError(err: unknown): string {
+  if (err instanceof AxiosError) {
+    const p = err.response?.data as ProblemDetail | undefined;
+    if (p && typeof p === 'object' && (p.detail || p.title)) return p.detail || p.title || '';
+    if (err.response) return `Permintaan gagal (HTTP ${err.response.status})`;
+    return 'Layanan tidak dapat dihubungi';
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+const get = <T>(url: string, params?: object) => http.get<T>(url, { params }).then((r) => r.data);
+const post = <T>(url: string, body?: unknown) => http.post<T>(url, body).then((r) => r.data);
+
+const service = (prefix: string) => ({
+  get: <T>(path: string, params?: object) => get<T>(`/${prefix}${path}`, params),
+  post: <T>(path: string, body?: unknown) => post<T>(`/${prefix}${path}`, body),
+});
+
+export const originasi = service('originasi');
+export const sertifikat = service('sertifikat');
+export const klaim = service('klaim');
