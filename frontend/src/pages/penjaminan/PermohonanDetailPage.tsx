@@ -1,0 +1,160 @@
+import { ArrowLeftOutlined, CheckCircleFilled, ClockCircleOutlined, CloseCircleFilled } from '@ant-design/icons';
+import { Alert, Button, Card, Col, Descriptions, List, Result, Row, Skeleton, Space, Tag, Timeline, Typography } from 'antd';
+import { Link, useNavigate, useParams } from 'react-router';
+import { pesanError } from '../../api/client';
+import { ROLE_APPROVER_PENJAMINAN, usePermohonan, useTugas } from '../../api/penjaminan';
+import type { Permohonan } from '../../api/types';
+import { useAuth } from '../../auth/AuthContext';
+import { formatPersen, formatRupiah, formatTanggal, formatWaktu, JenisTag, StatusTag } from '../../utils/format';
+import KeputusanTugas from './KeputusanTugas';
+
+const ASAL: Record<string, string> = { BARU: 'Baru', EX_JPAS: 'Ex-JPAS', EX_JSR: 'Ex-JSR' };
+const jabatan = (j: string) => j.replaceAll('_', ' ');
+
+export default function PermohonanDetailPage() {
+  const id = Number(useParams().id);
+  const nav = useNavigate();
+  const q = usePermohonan(id);
+  const { session } = useAuth();
+  const roleApprover = session?.roles.find((r) => ROLE_APPROVER_PENJAMINAN.includes(r));
+  const tugas = useTugas(q.data?.status === 'MENUNGGU_PERSETUJUAN' ? roleApprover : undefined);
+  const tugasSaya = tugas.data?.find((t) => t.permohonanId === id);
+
+  if (q.isLoading) return <Card><Skeleton active /></Card>;
+  if (q.isError || !q.data)
+    return (
+      <Result
+        status="warning"
+        title="Permohonan tidak dapat dimuat"
+        subTitle={q.isError ? pesanError(q.error) : undefined}
+        extra={<Button onClick={() => nav('/penjaminan')}>Kembali ke daftar</Button>}
+      />
+    );
+  const p = q.data;
+
+  return (
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Card
+        title={
+          <Space wrap>
+            <Link to="/penjaminan"><Button type="text" icon={<ArrowLeftOutlined />} /></Link>
+            <Typography.Title level={4} style={{ margin: 0 }}>{p.nomor}</Typography.Title>
+            <StatusTag status={p.status} />
+            <JenisTag jenis={p.jenis} />
+          </Space>
+        }
+        extra={tugasSaya && <KeputusanTugas tugas={tugasSaya} />}
+      >
+        {tugasSaya && (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            title={`Menunggu keputusan Anda – level ${tugasSaya.level} (${jabatan(tugasSaya.jabatan)})`}
+          />
+        )}
+        <Descriptions bordered size="small" column={{ xs: 1, md: 2, xl: 3 }}>
+          <Descriptions.Item label="Nama Terjamin">{p.namaTerjamin ?? '-'}</Descriptions.Item>
+          <Descriptions.Item label="NIK">{p.nik ?? '-'}</Descriptions.Item>
+          <Descriptions.Item label="CIF">
+            {p.cif ? (
+              <Space size={4} wrap>
+                <Typography.Text code copyable>{p.cif}</Typography.Text>
+                {p.cifSumber && <Tag color="geekblue">{p.cifSumber}</Tag>}
+              </Space>
+            ) : '-'}
+          </Descriptions.Item>
+          <Descriptions.Item label="PKS">{p.nomorPks ?? (p.pksId ? `PKS #${p.pksId}` : '-')} · versi {p.pksVersi}</Descriptions.Item>
+          <Descriptions.Item label="Cabang / Kanal">{[p.kodeCabang, p.kanal].filter(Boolean).join(' · ') || '-'}</Descriptions.Item>
+          <Descriptions.Item label="Asal Data">{p.asalData ? ASAL[p.asalData] ?? p.asalData : '-'}</Descriptions.Item>
+          <Descriptions.Item label="Plafond">{formatRupiah(p.plafond)}</Descriptions.Item>
+          <Descriptions.Item label="Tenor">{p.tenorBulan ? `${p.tenorBulan} bulan` : '-'}</Descriptions.Item>
+          <Descriptions.Item label="Margin">{p.marginPerTahun != null ? `${formatPersen(p.marginPerTahun)} p.a.` : '-'}</Descriptions.Item>
+          <Descriptions.Item label="Tanggal Akad">{formatTanggal(p.tanggalAkad)}</Descriptions.Item>
+          <Descriptions.Item label="Diajukan">{formatWaktu(p.dibuatPada)}{p.dibuatOleh ? ` oleh ${p.dibuatOleh}` : ''}</Descriptions.Item>
+        </Descriptions>
+        <Descriptions bordered size="small" column={{ xs: 1, md: 2, xl: 5 }} style={{ marginTop: 16 }}>
+          <Descriptions.Item label="Nilai Penjaminan"><b>{formatRupiah(p.nilaiPenjaminan)}</b></Descriptions.Item>
+          <Descriptions.Item label="IJK"><b>{formatRupiah(p.ijk)}</b></Descriptions.Item>
+          <Descriptions.Item label="Meterai">{formatRupiah(p.biayaMeterai)}</Descriptions.Item>
+          <Descriptions.Item label="Administrasi">{formatRupiah(p.biayaAdministrasi)}</Descriptions.Item>
+          <Descriptions.Item label="Service Charge"><b>{formatRupiah(p.serviceCharge)}</b></Descriptions.Item>
+        </Descriptions>
+      </Card>
+
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={12}>
+          <Card title="Hasil Validasi Rules">
+            <RulesChecklist p={p} />
+          </Card>
+        </Col>
+        <Col xs={24} lg={12}>
+          <Card title="Riwayat Persetujuan">
+            <RiwayatPersetujuan p={p} />
+          </Card>
+        </Col>
+      </Row>
+    </Space>
+  );
+}
+
+function RulesChecklist({ p }: { p: Permohonan }) {
+  const rules = [...(p.hasilRules ?? [])].sort((a, b) => a.kode.localeCompare(b.kode));
+  return (
+    <List
+      size="small"
+      dataSource={rules}
+      locale={{ emptyText: 'Belum ada hasil rules' }}
+      renderItem={(r) => (
+        <List.Item>
+          <Space align="start">
+            {r.lulus
+              ? <CheckCircleFilled style={{ color: '#52c41a', fontSize: 18 }} />
+              : <CloseCircleFilled style={{ color: '#ff4d4f', fontSize: 18 }} />}
+            <Typography.Text strong>{r.kode}</Typography.Text>
+            <Typography.Text type={r.lulus ? undefined : 'danger'}>{r.pesan}</Typography.Text>
+          </Space>
+        </List.Item>
+      )}
+    />
+  );
+}
+
+function RiwayatPersetujuan({ p }: { p: Permohonan }) {
+  const riwayat = p.riwayatPersetujuan ?? [];
+  const sudah = new Set(riwayat.map((r) => r.level));
+  const menunggu = p.status === 'MENUNGGU_PERSETUJUAN' ? (p.levelDibutuhkan ?? []).filter((l) => !sudah.has(l.level)) : [];
+
+  if (p.jenis === 'CAC' && !riwayat.length)
+    return <Alert type="success" showIcon title="CAC – disetujui otomatis oleh sistem (tanpa persetujuan berjenjang)" />;
+  if (p.status === 'DITOLAK_SISTEM')
+    return <Alert type="error" showIcon title="Ditolak sistem – lihat rules yang gagal" />;
+
+  const items = [
+    ...riwayat.map((r) => ({
+      color: r.keputusan === 'SETUJU' ? 'green' : 'red',
+      content: (
+        <>
+          <Space wrap size={4}>
+            <Typography.Text strong>Level {r.level} · {jabatan(r.jabatan)}</Typography.Text>
+            <StatusTag status={r.keputusan} />
+          </Space>
+          <div><Typography.Text type="secondary">{r.diputusOleh} · {formatWaktu(r.diputusPada)}</Typography.Text></div>
+          {r.catatan && <div>“{r.catatan}”</div>}
+        </>
+      ),
+    })),
+    ...menunggu.map((l, i) => ({
+      color: i === 0 ? 'blue' : 'gray',
+      icon: i === 0 ? <ClockCircleOutlined /> : undefined,
+      content: (
+        <Typography.Text type={i === 0 ? undefined : 'secondary'}>
+          Level {l.level} · {jabatan(l.jabatan)} – {i === 0 ? 'menunggu keputusan' : 'antre'}
+        </Typography.Text>
+      ),
+    })),
+  ];
+  if (!items.length)
+    return <Typography.Text type="secondary">{p.status === 'MENUNGGU_PERSETUJUAN' ? 'Menunggu persetujuan berjenjang.' : 'Belum ada keputusan.'}</Typography.Text>;
+  return <Timeline items={items} />;
+}

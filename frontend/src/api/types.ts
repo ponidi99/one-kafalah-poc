@@ -6,27 +6,104 @@ export interface HasilRule {
   pesan: string;
 }
 
-export interface PksVersi {
+export interface PksParams {
+  jenisPengajuan: ('CAC' | 'CBC')[];
+  batasPlafonCac: number;
+  coverage: number;
+  metodeIjk: 'PLAFOND' | 'OUTSTANDING';
+  skemaAngsuran: 'FLAT' | 'EFEKTIF' | 'ANUITAS';
+  tarifIjkPerTahun: number;
+  minPlafond: number;
+  maxPlafond: number;
+  maxTenorBulan: number;
+  uclKuota: number;
+  biayaMeterai: number;
+  biayaAdministrasi: number;
+  minKolektibilitasKlaim: number;
+  minHariTunggakanKlaim: number;
+  daluwarsaKlaimHari: number;
+  formatNomorSertifikat: string;
+  formatNomorSkKlaim: string;
+}
+
+/** GET /api/pks (PksService.PksRingkas). */
+export interface PksRingkas {
+  id: number;
+  nomorPks: string;
+  kodeMitra: string;
+  namaMitra: string;
+  kodeProduk: string;
+  namaProduk: string;
+  tanggalAwal: string;
+  tanggalAkhir: string;
+  aktif: boolean;
+  versiAktif: number | null;
+  pksVersiIdAktif: number | null;
+  berlakuMulai: string | null;
+}
+
+export interface PksVersiView {
   id: number;
   versi: number;
   status: string;
   berlakuMulai: string;
-  params: Record<string, unknown>;
-  catatan?: string;
+  params: PksParams;
+  dibuatOleh?: string | null;
+  disetujuiOleh?: string | null;
+  disetujuiPada?: string | null;
+  catatan?: string | null;
 }
 
-export interface Pks {
+/** GET /api/pks/{id}. */
+export interface PksDetail {
+  pks: PksRingkas;
+  riwayatVersi: PksVersiView[];
+  draft: DraftView[];
+}
+
+/** GET /api/pks/{id}/aktif. */
+export interface PksAktif {
+  pksId: number;
+  nomorPks: string;
+  pksVersiId: number;
+  versi: number;
+  berlakuMulai: string;
+  tanggalAwal: string;
+  tanggalAkhir: string;
+  params: PksParams;
+}
+
+export type TipeKonfigurasi = 'PKS' | 'MATRIKS' | 'KONEKSI';
+export type StatusDraft = 'DRAFT' | 'MENUNGGU_PERSETUJUAN' | 'DISETUJUI' | 'DITOLAK';
+
+/** Draft konfigurasi generik (docs/02 §1). */
+export interface DraftView {
   id: number;
-  kode: string;
-  nama?: string;
-  mitra?: string;
-  produk?: string;
-  versiAktif?: PksVersi;
-  versi?: PksVersi[];
+  tipe: TipeKonfigurasi;
+  referensi: string;
+  status: StatusDraft;
+  payload: Record<string, unknown>;
+  sebelum: Record<string, unknown> | null;
+  hasilUji: TestKoneksi | null;
+  dibuatOleh: string;
+  dibuatPada: string;
+  diputusOleh: string | null;
+  diputusPada: string | null;
+  catatan: string | null;
 }
 
+/** GET /api/matriks?proses= (MatriksService.BarisView). */
 export interface MatriksBaris {
+  id: number;
   proses: 'PENJAMINAN' | 'KLAIM';
+  versi: number;
+  level: number;
+  jabatan: string;
+  nilaiMin: number;
+  status: string;
+}
+
+export interface LevelKewenangan {
   level: number;
   jabatan: string;
   nilaiMin: number;
@@ -55,6 +132,8 @@ export interface Koneksi {
   testTerakhir?: TestKoneksi | null;
 }
 
+export type AsalData = 'BARU' | 'EX_JPAS' | 'EX_JSR';
+
 export interface PermohonanRequest {
   pksId: number;
   nik: string;
@@ -63,8 +142,23 @@ export interface PermohonanRequest {
   tenorBulan: number;
   marginPerTahun?: number;
   tanggalAkad: string;
-  asalData: 'BARU' | 'EX_JPAS' | 'EX_JSR';
+  asalData: AsalData;
   kodeCabang: string;
+}
+
+/** POST /api/permohonan/preview: hasil /api/ijk/hitung + keputusan jenis (R06) dari params PKS aktif. */
+export interface PermohonanPreview extends IjkHitungResponse {
+  jenis: 'CAC' | 'CBC' | null;
+  pksVersi: number;
+}
+
+export interface RiwayatPersetujuan {
+  level: number;
+  jabatan: string;
+  keputusan: 'SETUJU' | 'TOLAK';
+  catatan?: string | null;
+  diputusOleh: string;
+  diputusPada: string;
 }
 
 export interface Permohonan {
@@ -72,17 +166,32 @@ export interface Permohonan {
   nomor: string;
   status: string;
   jenis: 'CAC' | 'CBC' | null;
-  cif?: string;
-  cifSumber?: string;
+  cif?: string | null;
+  cifSumber?: string | null;
+  pksId?: number;
+  nomorPks?: string;
+  pksVersi: number;
+  kanal?: string;
+  kodeCabang?: string;
+  asalData?: AsalData;
   nik?: string;
   namaTerjamin?: string;
   plafond?: number;
+  tenorBulan?: number;
+  marginPerTahun?: number | null;
+  tanggalAkad?: string;
   nilaiPenjaminan: number;
   ijk: number;
+  biayaMeterai?: number;
+  biayaAdministrasi?: number;
   serviceCharge: number;
   hasilRules: HasilRule[];
-  pksVersi: number;
+  dibuatOleh?: string;
   dibuatPada?: string;
+  /** Hanya di detail: keputusan persetujuan berjenjang (tabel persetujuan). */
+  riwayatPersetujuan?: RiwayatPersetujuan[];
+  /** Hanya di detail CBC: level yang dibutuhkan saat proses dimulai (matriks aktif). */
+  levelDibutuhkan?: LevelKewenangan[];
 }
 
 export interface TugasPenjaminan {
@@ -93,6 +202,11 @@ export interface TugasPenjaminan {
   jabatan: string;
   nilaiPenjaminan: number;
   dibuatPada: string;
+}
+
+export interface KeputusanTugas {
+  keputusan: 'SETUJU' | 'TOLAK';
+  catatan?: string;
 }
 
 export interface OdsNasabah {

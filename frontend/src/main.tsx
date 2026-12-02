@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp, ConfigProvider } from 'antd';
 import idID from 'antd/locale/id_ID';
 import { AuthProvider } from './auth/AuthContext';
-import { mockedServices } from './mocks/enabled';
+import { mockedGroups } from './mocks/enabled';
 import AppRoutes from './routes';
 
 const queryClient = new QueryClient({
@@ -15,8 +15,8 @@ const queryClient = new QueryClient({
 async function bootstrap() {
   // Build cluster memakai VITE_USE_MOCK=false: cabang ini (dan seluruh kode MSW) dibuang oleh bundler.
   if (import.meta.env.VITE_USE_MOCK !== 'false') {
-    const services = mockedServices();
-    if (services.length) await (await import('./mocks/browser')).startMock(services);
+    const groups = mockedGroups();
+    if (groups.length) await (await import('./mocks/browser')).startMock(groups);
   }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

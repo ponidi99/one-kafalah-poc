@@ -3,7 +3,9 @@
 #   bash scripts/ocp/build.sh originasi-service        # satu komponen
 #   bash scripts/ocp/build.sh services                 # 3 layanan domain
 #   bash scripts/ocp/build.sh all                      # 3 layanan + frontend
-# Variabel: OCP_NS (default onekafalah-dev), RUN_TESTS=1 untuk menjalankan unit test sebelum package.
+# Variabel: OCP_NS (default onekafalah-dev), RUN_TESTS=1 untuk menjalankan unit test sebelum package,
+#   VITE_USE_MOCK (frontend, default false) – hanya untuk dev selama endpoint belum ter-deploy, mis.
+#   VITE_USE_MOCK=originasi:tugas,sertifikat:tagihan,klaim bash scripts/ocp/build.sh frontend   (lihat frontend/CLAUDE.md)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 NS=${OCP_NS:-onekafalah-dev}
@@ -35,8 +37,10 @@ build_service() {
 
 build_frontend() {
   [ -f frontend/package.json ] || { echo "frontend belum dibuat (prompt C1)"; exit 1; }
+  local mock=${VITE_USE_MOCK:-false}
+  [ "$mock" = false ] || echo "== [frontend] PERHATIAN: build dengan mock MSW aktif: VITE_USE_MOCK=$mock"
   echo "== [frontend] npm build"
-  (cd frontend && npm install --no-audit --no-fund && VITE_USE_MOCK=false npm run build)
+  (cd frontend && npm install --no-audit --no-fund && VITE_USE_MOCK="$mock" npm run build)
   local stage; stage=$(mktemp -d)
   cp frontend/Dockerfile frontend/nginx.conf "$stage/"
   cp -r frontend/dist "$stage/dist"

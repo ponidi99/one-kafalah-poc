@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { DUMMY_USERS, type DummyUser } from '../auth/users';
+import { ROLE_APPROVER_PENJAMINAN } from '../api/penjaminan';
 
 const KELOMPOK: DummyUser['kelompok'][] = ['Mitra', 'Penjaminan', 'Klaim', 'Konfigurasi'];
 
@@ -17,7 +18,8 @@ export default function LoginPage() {
     const u = DUMMY_USERS.find((x) => x.user === pilih)!;
     login({ user: u.user, roles: [u.role] });
     const from = (location.state as { from?: string } | null)?.from;
-    nav(u.role === 'MITRA' ? '/penjaminan/baru' : from && from !== '/login' ? from : '/', { replace: true });
+    const awal = u.role === 'MITRA' ? '/penjaminan/baru' : ROLE_APPROVER_PENJAMINAN.includes(u.role) ? '/persetujuan' : '/';
+    nav(u.role !== 'MITRA' && from && from !== '/login' ? from : awal, { replace: true });
   };
 
   return (

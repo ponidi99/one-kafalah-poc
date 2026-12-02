@@ -1,9 +1,9 @@
 import { setupWorker } from 'msw/browser';
-import { handlersByService } from './handlers';
-import type { Layanan } from './enabled';
+import { handlersByGroup } from './handlers';
+import { ringkasMock } from './enabled';
 
-export async function startMock(services: Layanan[]) {
-  const worker = setupWorker(...services.flatMap((s) => handlersByService[s]));
+export async function startMock(groups: string[]) {
+  const worker = setupWorker(...groups.flatMap((g) => handlersByGroup[g] ?? []));
   await worker.start({ onUnhandledRequest: 'bypass', quiet: false });
-  console.info(`[MSW] mock aktif untuk: ${services.join(', ')}`);
+  console.info(`[MSW] mock aktif untuk: ${ringkasMock(groups).join(', ')}`);
 }

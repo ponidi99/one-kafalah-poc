@@ -37,6 +37,8 @@ const WARNA_STATUS: Record<string, string> = {
   AKTIF: 'green',
   SUKSES: 'green',
   MENUNGGU_PERSETUJUAN: 'blue',
+  SETUJU: 'green',
+  TOLAK: 'red',
   DIPROSES: 'blue',
   DRAFT: 'default',
   NONAKTIF: 'default',
@@ -50,4 +52,14 @@ const WARNA_STATUS: Record<string, string> = {
 export function StatusTag({ status }: { status?: string | null }) {
   if (!status) return <>-</>;
   return <Tag color={WARNA_STATUS[status] ?? 'default'}>{status.replaceAll('_', ' ')}</Tag>;
+}
+
+/** CAC hijau, CBC biru. */
+export function JenisTag({ jenis, besar }: { jenis?: string | null; besar?: boolean }) {
+  if (!jenis) return <>-</>;
+  return (
+    <Tag color={jenis === 'CAC' ? 'green' : 'blue'} style={besar ? { fontSize: 16, padding: '4px 12px', fontWeight: 600 } : undefined}>
+      {jenis}
+    </Tag>
+  );
 }
