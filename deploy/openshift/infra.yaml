@@ -1,0 +1,281 @@
+# Infra POC One Kafalah di OpenShift: PostgreSQL 17, Apache Kafka 3.9 (KRaft, 1 node), Redpanda Console, WireMock IFG ID.
+# Dipasang oleh scripts/ocp/bootstrap.sh, yang juga:
+#  - mengimpor image ke ImageStream lokal (lookup lokal aktif) sehingga "postgres:17" dll. ditarik dari registry internal,
+#  - membuat ConfigMap postgres-init (infra/postgres) dan wiremock-ifgid-mappings (infra/wiremock/ifgid/mappings),
+#  - memberi SCC anyuid ke ServiceAccount onekafalah-infra (image infra memakai UID bawaannya; butuh cluster-admin).
+# Nama Service sama dengan hostname di Docker Compose dan data seed Connection Registry.
+# Semua kredensial di sini adalah data dummy POC.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: onekafalah-infra
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: onekafalah-db
+  labels: {app.kubernetes.io/part-of: one-kafalah}
+type: Opaque
+stringData:
+  DB_USER: onekafalah
+  DB_PASSWORD: onekafalah
+  ODS_PASSWORD: onekafalah
+---
+# ------------------------------------------------------------------ PostgreSQL 17
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  labels: {app: postgres}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  labels:
+    app: postgres
+    app.kubernetes.io/part-of: one-kafalah
+    app.kubernetes.io/component: database
+    app.openshift.io/runtime: postgresql
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      serviceAccountName: onekafalah-infra
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:17
+          args: ["-c", "shared_buffers=128MB", "-c", "max_connections=120", "-c", "work_mem=4MB"]
+          env:
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: DB_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: DB_PASSWORD}}
+            - {name: POSTGRES_DB, value: postgres}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - {name: TZ, value: Asia/Jakarta}
+          ports:
+            - {name: postgres, containerPort: 5432}
+          readinessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d postgres"]}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d postgres"]}
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: postgres-data}
+        - name: init
+          configMap: {name: postgres-init}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels: {app: postgres}
+spec:
+  selector: {app: postgres}
+  ports:
+    - {name: postgres, port: 5432, targetPort: 5432}
+---
+# ------------------------------------------------------------------ Apache Kafka 3.9 (KRaft, broker+controller)
+# Data di emptyDir: topic hilang bila pod restart (cukup untuk POC; outbox tetap tercatat di DB).
+# Listener EXTERNAL (localhost:29092) dipakai saat service dijalankan dari IDE lewat `oc port-forward svc/kafka 29092`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka
+  labels:
+    app: kafka
+    app.kubernetes.io/part-of: one-kafalah
+    app.kubernetes.io/component: messaging
+    app.openshift.io/runtime: apache
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: kafka}
+  template:
+    metadata:
+      labels: {app: kafka}
+    spec:
+      serviceAccountName: onekafalah-infra
+      enableServiceLinks: false   # wajib: env KAFKA_PORT dari service link merusak konfigurasi image Kafka
+      containers:
+        - name: kafka
+          image: kafka:3.9.0
+          env:
+            - {name: CLUSTER_ID, value: "5L6g3nShT-eMCtK--X86sw"}
+            - {name: KAFKA_NODE_ID, value: "1"}
+            - {name: KAFKA_PROCESS_ROLES, value: "broker,controller"}
+            - {name: KAFKA_LISTENERS, value: "PLAINTEXT://:9092,EXTERNAL://:29092,CONTROLLER://:9093"}
+            - {name: KAFKA_ADVERTISED_LISTENERS, value: "PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092"}
+            - {name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"}
+            - {name: KAFKA_CONTROLLER_LISTENER_NAMES, value: "CONTROLLER"}
+            - {name: KAFKA_INTER_BROKER_LISTENER_NAME, value: "PLAINTEXT"}
+            - {name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@localhost:9093"}
+            - {name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1"}
+            - {name: KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS, value: "3"}
+            - {name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR, value: "1"}
+            - {name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: "1"}
+            - {name: KAFKA_NUM_PARTITIONS, value: "1"}
+            - {name: KAFKA_AUTO_CREATE_TOPICS_ENABLE, value: "true"}
+            - {name: KAFKA_LOG_DIRS, value: "/var/lib/kafka/data"}
+            - {name: KAFKA_LOG_RETENTION_HOURS, value: "72"}
+            - {name: KAFKA_HEAP_OPTS, value: "-Xms256m -Xmx384m"}
+            - {name: KAFKA_JVM_PERFORMANCE_OPTS, value: "-XX:+UseSerialGC -XX:MaxMetaspaceSize=128m"}
+          ports:
+            - {name: plaintext, containerPort: 9092}
+            - {name: external, containerPort: 29092}
+          readinessProbe:
+            tcpSocket: {port: 9092}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: 9092}
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/kafka/data}
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  labels: {app: kafka}
+spec:
+  selector: {app: kafka}
+  ports:
+    - {name: plaintext, port: 9092, targetPort: 9092}
+    - {name: external, port: 29092, targetPort: 29092}
+---
+# ------------------------------------------------------------------ Redpanda Console (lihat event jurnal FAH saat demo)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-console
+  labels:
+    app: kafka-console
+    app.kubernetes.io/part-of: one-kafalah
+    app.kubernetes.io/component: monitoring
+  annotations:
+    app.openshift.io/connects-to: '[{"apiVersion":"apps/v1","kind":"Deployment","name":"kafka"}]'
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: kafka-console}
+  template:
+    metadata:
+      labels: {app: kafka-console}
+    spec:
+      serviceAccountName: onekafalah-infra
+      enableServiceLinks: false
+      containers:
+        - name: console
+          image: redpanda-console:v2.8.0
+          env:
+            - {name: KAFKA_BROKERS, value: "kafka:9092"}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            tcpSocket: {port: 8080}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-console
+  labels: {app: kafka-console}
+spec:
+  selector: {app: kafka-console}
+  ports:
+    - {name: http, port: 8080, targetPort: 8080}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: kafka-console
+  labels: {app: kafka-console}
+spec:
+  to: {kind: Service, name: kafka-console}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}
+---
+# ------------------------------------------------------------------ WireMock IFG ID (/a utama, /b alternatif)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wiremock-ifgid
+  labels:
+    app: wiremock-ifgid
+    app.kubernetes.io/part-of: one-kafalah
+    app.kubernetes.io/component: simulator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: wiremock-ifgid}
+  template:
+    metadata:
+      labels: {app: wiremock-ifgid}
+    spec:
+      serviceAccountName: onekafalah-infra
+      enableServiceLinks: false
+      containers:
+        - name: wiremock
+          image: wiremock:3.9.1
+          args: ["--global-response-templating", "--disable-banner", "--no-request-journal"]
+          env:
+            - {name: JAVA_OPTS, value: "-Xms48m -Xmx160m -XX:+UseSerialGC"}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /a/health, port: 8080}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 320Mi}
+          volumeMounts:
+            - {name: mappings, mountPath: /home/wiremock/mappings, readOnly: true}
+      volumes:
+        - name: mappings
+          configMap: {name: wiremock-ifgid-mappings}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wiremock-ifgid
+  labels: {app: wiremock-ifgid}
+spec:
+  selector: {app: wiremock-ifgid}
+  ports:
+    - {name: http, port: 8080, targetPort: 8080}

@@ -1,0 +1,6 @@
+# Script dan Maven wrapper harus LF agar jalan di Git Bash (Windows) dan di container
+* text=auto
+*.sh text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf

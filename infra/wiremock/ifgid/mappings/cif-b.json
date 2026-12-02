@@ -1,0 +1,23 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "POST", "urlPath": "/b/ifgid/v1/cif" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "fixedDelayMilliseconds": 60,
+        "jsonBody": {
+          "cif": "CIF-B-{{now format='yyyyMMdd'}}-{{randomValue length=4 type='NUMERIC'}}",
+          "nik": "{{jsonPath request.body '$.nik'}}",
+          "nama": "{{jsonPath request.body '$.nama'}}",
+          "status": "TERDAFTAR",
+          "sumber": "IFG-ID-B"
+        }
+      }
+    },
+    {
+      "request": { "method": "GET", "urlPath": "/b/health" },
+      "response": { "status": 200, "jsonBody": { "status": "UP", "instance": "IFG-ID-B" }, "headers": { "Content-Type": "application/json" } }
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+# OPSIONAL – hanya untuk laptop yang punya Docker/Podman. Runtime utama POC adalah OpenShift (docs/06-OPENSHIFT.md).
+# Profil "app" butuh artefak build dulu: ./mvnw package di tiap service (lalu salin target/*.jar ke target/app.jar)
+# dan `npm run build` di frontend.
+name: onekafalah-poc
+
+# Profil hemat memori untuk laptop. Total batas memori ≈ 2,8 GB (infra ±1,1 GB + 3 service × 512 MB + frontend).
+# Set Docker Desktop ke 4–5 GB RAM.
+
+x-svc-env: &svc-env
+  SPRING_PROFILES_ACTIVE: docker
+  KAFKA_BOOTSTRAP: kafka:9092
+  DB_HOST: postgres
+  DB_USER: onekafalah
+  DB_PASSWORD: onekafalah
+  ODS_PASSWORD: onekafalah
+  TZ: Asia/Jakarta
+  # JVM hemat: heap kecil, SerialGC, code cache dibatasi
+  JAVA_TOOL_OPTIONS: >-
+    -Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m
+    -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/./urandom
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=60", "-c", "work_mem=4MB",
+              "-c", "effective_cache_size=192MB", "-c", "fsync=off", "-c", "synchronous_commit=off"]   # khusus laptop demo
+    environment:
+      POSTGRES_USER: onekafalah
+      POSTGRES_PASSWORD: onekafalah
+      POSTGRES_DB: postgres
+      TZ: Asia/Jakarta
+    ports: ["5432:5432"]
+    volumes:
+      - ./postgres:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U onekafalah"]
+      interval: 5s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:3.9.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,EXTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_NUM_PARTITIONS: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 72
+      KAFKA_LOG_SEGMENT_BYTES: 16777216
+      KAFKA_HEAP_OPTS: "-Xmx256m -Xms256m"
+      KAFKA_JVM_PERFORMANCE_OPTS: "-XX:+UseSerialGC -XX:MaxMetaspaceSize=96m"
+    ports: ["29092:29092"]
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      retries: 20
+
+  # UI Kafka ringan (Go, ±60 MB) – menampilkan event jurnal FAH saat demo
+  kafka-console:
+    image: docker.redpanda.com/redpandadata/console:v2.8.0
+    environment:
+      KAFKA_BROKERS: kafka:9092
+    ports: ["8085:8080"]
+    mem_limit: 128m
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  # Satu WireMock melayani dua endpoint IFG ID: /a (utama) dan /b (alternatif) untuk demo Connection Registry
+  wiremock-ifgid:
+    image: wiremock/wiremock:3.9.1
+    command: ["--global-response-templating", "--disable-banner", "--no-request-journal"]
+    environment:
+      JAVA_OPTS: "-Xms48m -Xmx128m -XX:+UseSerialGC"
+    volumes: ["./wiremock/ifgid:/home/wiremock"]
+    ports: ["8091:8080"]
+    mem_limit: 256m
+
+  # ---------- application (docker compose --profile app up -d --build) ----------
+  originasi-service:
+    profiles: ["app"]
+    build: ../services/originasi-service
+    environment:
+      <<: *svc-env
+      DB_NAME: originasi
+      SERTIFIKAT_IJK_URL: http://sertifikat-ijk-service:8082
+    ports: ["8081:8081"]
+    mem_limit: 512m
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  sertifikat-ijk-service:
+    profiles: ["app"]
+    build: ../services/sertifikat-ijk-service
+    environment:
+      <<: *svc-env
+      DB_NAME: sertifikat_ijk
+      ORIGINASI_URL: http://originasi-service:8081
+    ports: ["8082:8082"]
+    mem_limit: 512m
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  klaim-service:
+    profiles: ["app"]
+    build: ../services/klaim-service
+    environment:
+      <<: *svc-env
+      DB_NAME: klaim
+      ORIGINASI_URL: http://originasi-service:8081
+    ports: ["8083:8083"]
+    mem_limit: 512m
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  frontend:
+    profiles: ["app"]
+    build: ../frontend          # build produksi (nginx), bukan Vite dev server
+    ports: ["5173:80"]
+    mem_limit: 64m
+    depends_on: [originasi-service, sertifikat-ijk-service, klaim-service]
+
+volumes:
+  pgdata:

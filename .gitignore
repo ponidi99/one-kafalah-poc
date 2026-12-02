@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+.env
+demo-assets/*.mp4
+.claude/settings.local.json

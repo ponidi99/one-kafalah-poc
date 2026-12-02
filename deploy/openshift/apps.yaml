@@ -1,0 +1,333 @@
+# Aplikasi POC One Kafalah: 3 layanan domain + frontend (ImageStream, Deployment, Service, Route).
+# Dipasang di onekafalah-dev (image dari BuildConfig) dan onekafalah-demo (image dipromosikan dari dev).
+# Deployment otomatis rollout saat tag ImageStream <komponen>:latest berubah (anotasi image.openshift.io/triggers).
+# Sebelum build pertama, pod aplikasi wajar berstatus ImagePullBackOff.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: originasi-service
+  labels: {app: originasi-service, app.kubernetes.io/part-of: one-kafalah}
+spec:
+  lookupPolicy: {local: true}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: originasi-service
+  labels:
+    app: originasi-service
+    app.kubernetes.io/part-of: one-kafalah
+    app.kubernetes.io/component: domain-service
+    app.openshift.io/runtime: spring-boot
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"originasi-service:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"app\")].image"}]'
+    app.openshift.io/connects-to: '[{"apiVersion":"apps/v1","kind":"Deployment","name":"postgres"},{"apiVersion":"apps/v1","kind":"Deployment","name":"kafka"},{"apiVersion":"apps/v1","kind":"Deployment","name":"wiremock-ifgid"},{"apiVersion":"apps/v1","kind":"Deployment","name":"sertifikat-ijk-service"}]'
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: originasi-service}
+  template:
+    metadata:
+      labels: {app: originasi-service}
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: originasi-service:latest
+          env:
+            - {name: SPRING_PROFILES_ACTIVE, value: "docker"}
+            - {name: SERVER_PORT, value: "8081"}
+            - {name: DB_HOST, value: "postgres"}
+            - {name: DB_NAME, value: "originasi"}
+            - name: DB_USER
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: DB_USER}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: DB_PASSWORD}}
+            - name: ODS_PASSWORD
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: ODS_PASSWORD}}
+            - {name: KAFKA_BOOTSTRAP, value: "kafka:9092"}
+            - {name: SERTIFIKAT_IJK_URL, value: "http://sertifikat-ijk-service:8082"}
+            - {name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED, value: "true"}
+            - {name: TZ, value: "Asia/Jakarta"}
+          ports:
+            - {name: http, containerPort: 8081}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8081}
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8081}
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8081}
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: originasi-service
+  labels: {app: originasi-service}
+spec:
+  selector: {app: originasi-service}
+  ports:
+    - {name: http, port: 8081, targetPort: 8081}
+---
+# Route langsung ke layanan: Swagger UI (/swagger-ui.html), smoke test, demo H2H
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: originasi-service
+  labels: {app: originasi-service}
+spec:
+  to: {kind: Service, name: originasi-service}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: sertifikat-ijk-service
+  labels: {app: sertifikat-ijk-service, app.kubernetes.io/part-of: one-kafalah}
+spec:
+  lookupPolicy: {local: true}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sertifikat-ijk-service
+  labels:
+    app: sertifikat-ijk-service
+    app.kubernetes.io/part-of: one-kafalah
+    app.kubernetes.io/component: domain-service
+    app.openshift.io/runtime: spring-boot
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"sertifikat-ijk-service:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"app\")].image"}]'
+    app.openshift.io/connects-to: '[{"apiVersion":"apps/v1","kind":"Deployment","name":"postgres"},{"apiVersion":"apps/v1","kind":"Deployment","name":"kafka"},{"apiVersion":"apps/v1","kind":"Deployment","name":"originasi-service"}]'
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: sertifikat-ijk-service}
+  template:
+    metadata:
+      labels: {app: sertifikat-ijk-service}
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: sertifikat-ijk-service:latest
+          env:
+            - {name: SPRING_PROFILES_ACTIVE, value: "docker"}
+            - {name: SERVER_PORT, value: "8082"}
+            - {name: DB_HOST, value: "postgres"}
+            - {name: DB_NAME, value: "sertifikat_ijk"}
+            - name: DB_USER
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: DB_USER}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: DB_PASSWORD}}
+            - name: ODS_PASSWORD
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: ODS_PASSWORD}}
+            - {name: KAFKA_BOOTSTRAP, value: "kafka:9092"}
+            - {name: ORIGINASI_URL, value: "http://originasi-service:8081"}
+            - {name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED, value: "true"}
+            - {name: TZ, value: "Asia/Jakarta"}
+          ports:
+            - {name: http, containerPort: 8082}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8082}
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8082}
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8082}
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sertifikat-ijk-service
+  labels: {app: sertifikat-ijk-service}
+spec:
+  selector: {app: sertifikat-ijk-service}
+  ports:
+    - {name: http, port: 8082, targetPort: 8082}
+---
+# Route langsung ke layanan: Swagger UI (/swagger-ui.html), smoke test, demo H2H
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: sertifikat-ijk-service
+  labels: {app: sertifikat-ijk-service}
+spec:
+  to: {kind: Service, name: sertifikat-ijk-service}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: klaim-service
+  labels: {app: klaim-service, app.kubernetes.io/part-of: one-kafalah}
+spec:
+  lookupPolicy: {local: true}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: klaim-service
+  labels:
+    app: klaim-service
+    app.kubernetes.io/part-of: one-kafalah
+    app.kubernetes.io/component: domain-service
+    app.openshift.io/runtime: spring-boot
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"klaim-service:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"app\")].image"}]'
+    app.openshift.io/connects-to: '[{"apiVersion":"apps/v1","kind":"Deployment","name":"postgres"},{"apiVersion":"apps/v1","kind":"Deployment","name":"kafka"},{"apiVersion":"apps/v1","kind":"Deployment","name":"originasi-service"}]'
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: klaim-service}
+  template:
+    metadata:
+      labels: {app: klaim-service}
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: klaim-service:latest
+          env:
+            - {name: SPRING_PROFILES_ACTIVE, value: "docker"}
+            - {name: SERVER_PORT, value: "8083"}
+            - {name: DB_HOST, value: "postgres"}
+            - {name: DB_NAME, value: "klaim"}
+            - name: DB_USER
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: DB_USER}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: DB_PASSWORD}}
+            - name: ODS_PASSWORD
+              valueFrom: {secretKeyRef: {name: onekafalah-db, key: ODS_PASSWORD}}
+            - {name: KAFKA_BOOTSTRAP, value: "kafka:9092"}
+            - {name: ORIGINASI_URL, value: "http://originasi-service:8081"}
+            - {name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED, value: "true"}
+            - {name: TZ, value: "Asia/Jakarta"}
+          ports:
+            - {name: http, containerPort: 8083}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8083}
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8083}
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8083}
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: klaim-service
+  labels: {app: klaim-service}
+spec:
+  selector: {app: klaim-service}
+  ports:
+    - {name: http, port: 8083, targetPort: 8083}
+---
+# Route langsung ke layanan: Swagger UI (/swagger-ui.html), smoke test, demo H2H
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: klaim-service
+  labels: {app: klaim-service}
+spec:
+  to: {kind: Service, name: klaim-service}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: frontend
+  labels: {app: frontend, app.kubernetes.io/part-of: one-kafalah}
+spec:
+  lookupPolicy: {local: true}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels:
+    app: frontend
+    app.kubernetes.io/part-of: one-kafalah
+    app.kubernetes.io/component: frontend
+    app.openshift.io/runtime: react
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"frontend:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"app\")].image"}]'
+    app.openshift.io/connects-to: '[{"apiVersion":"apps/v1","kind":"Deployment","name":"originasi-service"},{"apiVersion":"apps/v1","kind":"Deployment","name":"sertifikat-ijk-service"},{"apiVersion":"apps/v1","kind":"Deployment","name":"klaim-service"}]'
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: frontend}
+  template:
+    metadata:
+      labels: {app: frontend}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: app
+          image: frontend:latest
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  labels: {app: frontend}
+spec:
+  selector: {app: frontend}
+  ports:
+    - {name: http, port: 8080, targetPort: 8080}
+---
+# URL demo: https://portal-<project>.<domain apps>
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: portal
+  labels: {app: frontend}
+spec:
+  to: {kind: Service, name: frontend}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}

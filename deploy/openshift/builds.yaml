@@ -1,0 +1,86 @@
+# BuildConfig (hanya di onekafalah-dev): binary build strategi Docker.
+# scripts/ocp/build.sh membangun JAR / dist di laptop lalu `oc start-build <komponen> --from-dir=<staging>`.
+# Base image diambil dari ImageStream lokal (diimpor bootstrap), bukan dari internet saat build.
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: originasi-service
+  labels: {app: originasi-service, app.kubernetes.io/part-of: one-kafalah}
+spec:
+  runPolicy: Serial
+  successfulBuildsHistoryLimit: 3
+  failedBuildsHistoryLimit: 3
+  source:
+    type: Binary
+    binary: {}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      from: {kind: ImageStreamTag, name: "eclipse-temurin:21-jre"}
+  output:
+    to: {kind: ImageStreamTag, name: "originasi-service:latest"}
+  resources:
+    limits: {cpu: "1", memory: 1Gi}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: sertifikat-ijk-service
+  labels: {app: sertifikat-ijk-service, app.kubernetes.io/part-of: one-kafalah}
+spec:
+  runPolicy: Serial
+  successfulBuildsHistoryLimit: 3
+  failedBuildsHistoryLimit: 3
+  source:
+    type: Binary
+    binary: {}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      from: {kind: ImageStreamTag, name: "eclipse-temurin:21-jre"}
+  output:
+    to: {kind: ImageStreamTag, name: "sertifikat-ijk-service:latest"}
+  resources:
+    limits: {cpu: "1", memory: 1Gi}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: klaim-service
+  labels: {app: klaim-service, app.kubernetes.io/part-of: one-kafalah}
+spec:
+  runPolicy: Serial
+  successfulBuildsHistoryLimit: 3
+  failedBuildsHistoryLimit: 3
+  source:
+    type: Binary
+    binary: {}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      from: {kind: ImageStreamTag, name: "eclipse-temurin:21-jre"}
+  output:
+    to: {kind: ImageStreamTag, name: "klaim-service:latest"}
+  resources:
+    limits: {cpu: "1", memory: 1Gi}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: frontend
+  labels: {app: frontend, app.kubernetes.io/part-of: one-kafalah}
+spec:
+  runPolicy: Serial
+  successfulBuildsHistoryLimit: 3
+  failedBuildsHistoryLimit: 3
+  source:
+    type: Binary
+    binary: {}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      from: {kind: ImageStreamTag, name: "nginx-unprivileged:1.28-alpine"}
+  output:
+    to: {kind: ImageStreamTag, name: "frontend:latest"}
+  resources:
+    limits: {cpu: "1", memory: 1Gi}

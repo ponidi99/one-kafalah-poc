@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./mvnw:*)",
+      "Bash(npm:*)",
+      "Bash(npx:*)",
+      "Bash(oc whoami)",
+      "Bash(oc version:*)",
+      "Bash(oc project:*)",
+      "Bash(oc status:*)",
+      "Bash(oc get:*)",
+      "Bash(oc describe:*)",
+      "Bash(oc logs:*)",
+      "Bash(oc events:*)",
+      "Bash(oc adm top:*)",
+      "Bash(oc auth can-i:*)",
+      "Bash(oc rollout status:*)",
+      "Bash(oc start-build:*)",
+      "Bash(bash scripts/ocp/build.sh:*)",
+      "Bash(bash scripts/smoke-test.sh:*)",
+      "Bash(source scripts/ocp/urls.sh:*)",
+      "Bash(curl:*)",
+      "Bash(jq:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ],
+    "deny": [
+      "Bash(oc whoami -t:*)",
+      "Bash(oc whoami --show-token:*)",
+      "Bash(oc delete project:*)",
+      "Bash(oc delete namespace:*)",
+      "Bash(oc delete ns:*)",
+      "Bash(git push --force:*)",
+      "Read(.env)"
+    ]
+  }
+}
