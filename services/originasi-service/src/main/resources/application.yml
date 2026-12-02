@@ -53,6 +53,12 @@ management:
         enabled: true                 # /actuator/health/liveness dan /readiness (probe di apps.yaml)
       show-details: always
 
+springdoc:                            # Swagger sengaja aktif (dipakai saat demo); eksplisit agar tidak ada WARN saat start
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
 logging:
   pattern:
     correlation: "[%X{correlationId:-}] "
