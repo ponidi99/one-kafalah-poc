@@ -14,7 +14,8 @@ export function newCorrelationId(): string {
 
 http.interceptors.request.use((config) => {
   const s = readSession();
-  if (s) {
+  // Header eksplisit (mis. hitung tugas per pengguna di halaman masuk) tidak ditimpa sesi aktif.
+  if (s && !config.headers.has('X-User')) {
     config.headers.set('X-User', s.user);
     config.headers.set('X-Roles', s.roles.join(','));
   }

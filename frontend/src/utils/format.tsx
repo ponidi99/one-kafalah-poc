@@ -1,4 +1,7 @@
+import { CloseCircleOutlined } from '@ant-design/icons';
 import { Tag } from 'antd';
+import type { CSSProperties, ReactNode } from 'react';
+import { NADA, type Nada } from '../theme';
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 
@@ -31,35 +34,52 @@ export function formatWaktu(v: string | null | undefined): string {
   return v ? dayjs(v).format('DD MMM YYYY HH:mm:ss') : '-';
 }
 
-const WARNA_STATUS: Record<string, string> = {
-  DISETUJUI: 'green',
-  LUNAS: 'green',
-  AKTIF: 'green',
-  SUKSES: 'green',
-  MENUNGGU_PERSETUJUAN: 'blue',
-  SETUJU: 'green',
-  TOLAK: 'red',
-  DIPROSES: 'blue',
-  DRAFT: 'default',
-  NONAKTIF: 'default',
-  DITOLAK: 'red',
-  DITOLAK_SISTEM: 'red',
-  GAGAL: 'red',
-  BELUM_BAYAR: 'orange',
-  KLAIM: 'purple',
+// Warna status semantik (frontend/CLAUDE.md) – DITOLAK memakai marun + ikon agar tidak tertukar dengan merah merek.
+const NADA_STATUS: Record<string, Nada> = {
+  DISETUJUI: 'sukses',
+  LUNAS: 'sukses',
+  AKTIF: 'sukses',
+  SUKSES: 'sukses',
+  SETUJU: 'sukses',
+  TERBIT: 'sukses',
+  MENUNGGU_PERSETUJUAN: 'info',
+  DIPROSES: 'info',
+  BELUM_BAYAR: 'peringatan',
+  DITOLAK: 'gagal',
+  DITOLAK_SISTEM: 'gagal',
+  TOLAK: 'gagal',
+  GAGAL: 'gagal',
+  KLAIM: 'ungu',
+  DRAFT: 'netral',
+  NONAKTIF: 'netral',
 };
+
+/** Tag berwarna dengan latar lembut, teks dan border sewarna. */
+export function NadaTag({ nada, icon, children, style }: { nada: Nada; icon?: ReactNode; children: ReactNode; style?: CSSProperties }) {
+  const w = NADA[nada];
+  return (
+    <Tag icon={icon} style={{ color: w.fg, background: w.bg, borderColor: w.border, fontWeight: 500, ...style }}>
+      {children}
+    </Tag>
+  );
+}
 
 export function StatusTag({ status }: { status?: string | null }) {
   if (!status) return <>-</>;
-  return <Tag color={WARNA_STATUS[status] ?? 'default'}>{status.replaceAll('_', ' ')}</Tag>;
+  const nada = NADA_STATUS[status] ?? 'netral';
+  return (
+    <NadaTag nada={nada} icon={nada === 'gagal' ? <CloseCircleOutlined /> : undefined}>
+      {status.replaceAll('_', ' ')}
+    </NadaTag>
+  );
 }
 
-/** CAC hijau, CBC biru. */
+/** CAC hijau (otomatis), CBC biru (berjenjang). */
 export function JenisTag({ jenis, besar }: { jenis?: string | null; besar?: boolean }) {
   if (!jenis) return <>-</>;
   return (
-    <Tag color={jenis === 'CAC' ? 'green' : 'blue'} style={besar ? { fontSize: 16, padding: '4px 12px', fontWeight: 600 } : undefined}>
+    <NadaTag nada={jenis === 'CAC' ? 'sukses' : 'info'} style={besar ? { fontSize: 16, padding: '4px 12px', fontWeight: 600 } : undefined}>
       {jenis}
-    </Tag>
+    </NadaTag>
   );
 }

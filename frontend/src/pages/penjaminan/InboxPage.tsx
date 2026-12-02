@@ -1,10 +1,11 @@
-import { Alert, Badge, Card, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Badge, Card, Space, Table, Typography } from 'antd';
 import { Link } from 'react-router';
 import { pesanError } from '../../api/client';
 import { ROLE_APPROVER_PENJAMINAN, useTugas } from '../../api/penjaminan';
 import type { TugasPenjaminan } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
-import { formatRupiah, formatWaktu } from '../../utils/format';
+import { WARNA } from '../../theme';
+import { formatRupiah, formatWaktu, NadaTag } from '../../utils/format';
 import KeputusanTugas from './KeputusanTugas';
 
 /** Inbox tugas persetujuan penjaminan untuk role user yang login (refetch 5 detik). */
@@ -18,8 +19,8 @@ export default function InboxPage() {
       title={
         <Space>
           <Typography.Title level={4} style={{ margin: 0 }}>Inbox Persetujuan</Typography.Title>
-          {role && <Tag color="green">{role}</Tag>}
-          {!!q.data?.length && <Badge count={q.data.length} />}
+          {role && <NadaTag nada="merek">{role.replaceAll('_', ' ')}</NadaTag>}
+          {!!q.data?.length && <Badge count={q.data.length} color={WARNA.merah} />}
         </Space>
       }
     >

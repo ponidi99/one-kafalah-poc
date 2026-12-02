@@ -1,11 +1,12 @@
 import { ArrowLeftOutlined, CheckCircleFilled, ClockCircleOutlined, CloseCircleFilled } from '@ant-design/icons';
-import { Alert, Button, Card, Col, Descriptions, List, Result, Row, Skeleton, Space, Tag, Timeline, Typography } from 'antd';
+import { Alert, Button, Card, Col, Descriptions, List, Result, Row, Skeleton, Space, Timeline, Typography } from 'antd';
 import { Link, useNavigate, useParams } from 'react-router';
 import { pesanError } from '../../api/client';
 import { ROLE_APPROVER_PENJAMINAN, usePermohonan, useTugas } from '../../api/penjaminan';
 import type { Permohonan } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
-import { formatPersen, formatRupiah, formatTanggal, formatWaktu, JenisTag, StatusTag } from '../../utils/format';
+import { NADA } from '../../theme';
+import { formatPersen, formatRupiah, formatTanggal, formatWaktu, JenisTag, NadaTag, StatusTag } from '../../utils/format';
 import KeputusanTugas from './KeputusanTugas';
 
 const ASAL: Record<string, string> = { BARU: 'Baru', EX_JPAS: 'Ex-JPAS', EX_JSR: 'Ex-JSR' };
@@ -60,7 +61,7 @@ export default function PermohonanDetailPage() {
             {p.cif ? (
               <Space size={4} wrap>
                 <Typography.Text code copyable>{p.cif}</Typography.Text>
-                {p.cifSumber && <Tag color="geekblue">{p.cifSumber}</Tag>}
+                {p.cifSumber && <NadaTag nada="netral">{p.cifSumber}</NadaTag>}
               </Space>
             ) : '-'}
           </Descriptions.Item>
@@ -109,8 +110,8 @@ function RulesChecklist({ p }: { p: Permohonan }) {
         <List.Item>
           <Space align="start">
             {r.lulus
-              ? <CheckCircleFilled style={{ color: '#52c41a', fontSize: 18 }} />
-              : <CloseCircleFilled style={{ color: '#ff4d4f', fontSize: 18 }} />}
+              ? <CheckCircleFilled style={{ color: NADA.sukses.fg, fontSize: 18 }} />
+              : <CloseCircleFilled style={{ color: NADA.gagal.fg, fontSize: 18 }} />}
             <Typography.Text strong>{r.kode}</Typography.Text>
             <Typography.Text type={r.lulus ? undefined : 'danger'}>{r.pesan}</Typography.Text>
           </Space>
@@ -132,7 +133,7 @@ function RiwayatPersetujuan({ p }: { p: Permohonan }) {
 
   const items = [
     ...riwayat.map((r) => ({
-      color: r.keputusan === 'SETUJU' ? 'green' : 'red',
+      color: r.keputusan === 'SETUJU' ? NADA.sukses.fg : NADA.gagal.fg,
       content: (
         <>
           <Space wrap size={4}>
@@ -145,7 +146,7 @@ function RiwayatPersetujuan({ p }: { p: Permohonan }) {
       ),
     })),
     ...menunggu.map((l, i) => ({
-      color: i === 0 ? 'blue' : 'gray',
+      color: i === 0 ? NADA.info.fg : '#9AA1A9',
       icon: i === 0 ? <ClockCircleOutlined /> : undefined,
       content: (
         <Typography.Text type={i === 0 ? undefined : 'secondary'}>

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { Navigate, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { readSession, writeSession, type Session } from './session';
+import { simpanTerakhir } from './users';
 
 interface AuthValue {
   session: Session | null;
@@ -19,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     (s: Session) => {
       writeSession(s);
+      simpanTerakhir(s.user);
       qc.clear(); // data cache milik user sebelumnya (mis. inbox) tidak boleh terbawa
       setSession(s);
     },

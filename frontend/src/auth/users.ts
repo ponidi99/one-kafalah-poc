@@ -1,4 +1,6 @@
 // Pengguna dummy POC (docs/01 §3) – role switcher, tanpa SSO.
+import { ROLE_APPROVER_PENJAMINAN } from '../api/penjaminan';
+
 export type Role =
   | 'MITRA'
   | 'MAKER_CABANG'
@@ -12,23 +14,71 @@ export type Role =
   | 'ADMIN_KONFIGURASI'
   | 'APPROVER_KONFIGURASI';
 
+export type Kelompok = 'Mitra' | 'Penjaminan' | 'Klaim' | 'Konfigurasi';
+export const KELOMPOK: Kelompok[] = ['Mitra', 'Penjaminan', 'Klaim', 'Konfigurasi'];
+
 export interface DummyUser {
   user: string;
   role: Role;
-  kelompok: 'Mitra' | 'Penjaminan' | 'Klaim' | 'Konfigurasi';
+  kelompok: Kelompok;
+  /** Jabatan yang mudah dibaca, mis. "Kepala Cabang Jakarta". */
+  jabatan: string;
+  /** Label singkat di urutan login. */
+  singkat: string;
+  inisial: string;
   keterangan: string;
+  /** Urutan login dalam alur demo (Penjaminan / Klaim). */
+  langkah?: number;
+  /** Layanan yang menyimpan inbox tugas peran ini (badge "n tugas"). */
+  sumberTugas?: 'originasi' | 'klaim';
 }
 
 export const DUMMY_USERS: DummyUser[] = [
-  { user: 'mitra.bsn', role: 'MITRA', kelompok: 'Mitra', keterangan: 'Portal Mitra – Bank Syariah Nusantara (dummy)' },
-  { user: 'maker.jkt', role: 'MAKER_CABANG', kelompok: 'Penjaminan', keterangan: 'Input permohonan internal & klaim' },
-  { user: 'checker.jkt', role: 'CHECKER_CABANG', kelompok: 'Penjaminan', keterangan: 'Persetujuan CBC level 1' },
-  { user: 'kacab.jkt', role: 'KEPALA_CABANG', kelompok: 'Penjaminan', keterangan: 'Persetujuan CBC level 2' },
-  { user: 'kawil.jabar', role: 'KEPALA_WILAYAH', kelompok: 'Penjaminan', keterangan: 'Persetujuan level 3 (di atas ambang)' },
-  { user: 'direksi', role: 'DIREKSI', kelompok: 'Penjaminan', keterangan: 'Persetujuan level 4 (di atas ambang)' },
-  { user: 'pemrakarsa.klaim', role: 'PEMRAKARSA_KLAIM', kelompok: 'Klaim', keterangan: 'Klaim level 1' },
-  { user: 'pemutus.cabang', role: 'PEMUTUS_CABANG', kelompok: 'Klaim', keterangan: 'Klaim level 2' },
-  { user: 'pemutus.wilayah', role: 'PEMUTUS_WILAYAH', kelompok: 'Klaim', keterangan: 'Klaim level 3 (di atas ambang)' },
-  { user: 'admin.konfig', role: 'ADMIN_KONFIGURASI', kelompok: 'Konfigurasi', keterangan: 'Maker konfigurasi (PKS, matriks, koneksi)' },
-  { user: 'approver.konfig', role: 'APPROVER_KONFIGURASI', kelompok: 'Konfigurasi', keterangan: 'Checker / approver konfigurasi' },
+  { user: 'mitra.bsn', role: 'MITRA', kelompok: 'Mitra', jabatan: 'Petugas Mitra Bank Syariah', singkat: 'Mitra', inisial: 'MT',
+    keterangan: 'Portal Mitra – Bank Syariah Nusantara (dummy): ajukan & pantau permohonan' },
+  { user: 'maker.jkt', role: 'MAKER_CABANG', kelompok: 'Penjaminan', jabatan: 'Maker Cabang Jakarta', singkat: 'Maker', inisial: 'MK',
+    keterangan: 'Input permohonan internal & klaim', langkah: 1 },
+  { user: 'checker.jkt', role: 'CHECKER_CABANG', kelompok: 'Penjaminan', jabatan: 'Checker Cabang Jakarta', singkat: 'Checker', inisial: 'CK',
+    keterangan: 'Persetujuan CBC level 1', langkah: 2, sumberTugas: 'originasi' },
+  { user: 'kacab.jkt', role: 'KEPALA_CABANG', kelompok: 'Penjaminan', jabatan: 'Kepala Cabang Jakarta', singkat: 'Kepala Cabang', inisial: 'KC',
+    keterangan: 'Persetujuan CBC level 2', langkah: 3, sumberTugas: 'originasi' },
+  { user: 'kawil.jabar', role: 'KEPALA_WILAYAH', kelompok: 'Penjaminan', jabatan: 'Kepala Wilayah Jawa Barat', singkat: 'Kepala Wilayah', inisial: 'KW',
+    keterangan: 'Persetujuan level 3 (di atas ambang)', langkah: 4, sumberTugas: 'originasi' },
+  { user: 'direksi', role: 'DIREKSI', kelompok: 'Penjaminan', jabatan: 'Direksi', singkat: 'Direksi', inisial: 'DR',
+    keterangan: 'Persetujuan level 4 (di atas ambang)', langkah: 5, sumberTugas: 'originasi' },
+  { user: 'pemrakarsa.klaim', role: 'PEMRAKARSA_KLAIM', kelompok: 'Klaim', jabatan: 'Pemrakarsa Klaim Cabang', singkat: 'Pemrakarsa', inisial: 'PK',
+    keterangan: 'Klaim level 1', langkah: 1, sumberTugas: 'klaim' },
+  { user: 'pemutus.cabang', role: 'PEMUTUS_CABANG', kelompok: 'Klaim', jabatan: 'Pemutus Klaim Cabang', singkat: 'Pemutus Cabang', inisial: 'PC',
+    keterangan: 'Klaim level 2', langkah: 2, sumberTugas: 'klaim' },
+  { user: 'pemutus.wilayah', role: 'PEMUTUS_WILAYAH', kelompok: 'Klaim', jabatan: 'Pemutus Klaim Wilayah', singkat: 'Pemutus Wilayah', inisial: 'PW',
+    keterangan: 'Klaim level 3 (di atas ambang)', langkah: 3, sumberTugas: 'klaim' },
+  { user: 'admin.konfig', role: 'ADMIN_KONFIGURASI', kelompok: 'Konfigurasi', jabatan: 'Admin Konfigurasi', singkat: 'Admin', inisial: 'AK',
+    keterangan: 'Maker konfigurasi (PKS, matriks, koneksi)' },
+  { user: 'approver.konfig', role: 'APPROVER_KONFIGURASI', kelompok: 'Konfigurasi', jabatan: 'Approver Konfigurasi', singkat: 'Approver', inisial: 'AP',
+    keterangan: 'Checker / approver konfigurasi' },
 ];
+
+export const cariUser = (user?: string | null) => DUMMY_USERS.find((u) => u.user === user);
+
+/** Halaman pertama setelah masuk. */
+export function halamanAwal(role: Role): string {
+  if (role === 'MITRA') return '/penjaminan/baru';
+  return ROLE_APPROVER_PENJAMINAN.includes(role) ? '/persetujuan' : '/';
+}
+
+// Pengguna terakhir dipakai (tetap tersimpan setelah keluar) – tag "Terakhir dipakai" di halaman masuk.
+const KEY_TERAKHIR = 'okp.lastUser';
+export const bacaTerakhir = () => {
+  try {
+    return localStorage.getItem(KEY_TERAKHIR);
+  } catch {
+    return null;
+  }
+};
+export const simpanTerakhir = (user: string) => {
+  try {
+    localStorage.setItem(KEY_TERAKHIR, user);
+  } catch {
+    /* abaikan */
+  }
+};

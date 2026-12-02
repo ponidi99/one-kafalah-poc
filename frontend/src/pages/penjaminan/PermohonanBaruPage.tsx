@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router';
 import { pesanError } from '../../api/client';
 import { usePksAktif, usePksList, usePreview, useSubmitPermohonan } from '../../api/penjaminan';
 import type { AsalData, PermohonanPreview, PermohonanRequest, PksParams } from '../../api/types';
+import { WARNA } from '../../theme';
 import { formatPersen, formatRupiah, JenisTag } from '../../utils/format';
 import { useDebounced } from '../../utils/useDebounced';
 
@@ -245,7 +246,7 @@ function PreviewCard({ aktif, data, memuat, error }: { aktif: boolean; data?: Pe
             title="Service Charge (dibayar terjamin)"
             value={data.serviceCharge}
             formatter={(v) => formatRupiah(Number(v))}
-            styles={{ content: { color: '#0b7a5a', fontWeight: 600 } }}
+            styles={{ content: { color: WARNA.merahTua, fontWeight: 600 } }}
           />
           {!!data.jadwal?.length && (
             <Collapse

@@ -1,12 +1,16 @@
 import {
-  ApiOutlined, AuditOutlined, DashboardOutlined, FileAddOutlined, FileProtectOutlined, FileSearchOutlined, InboxOutlined,
-  LogoutOutlined, MonitorOutlined, NodeIndexOutlined, SafetyCertificateOutlined, SettingOutlined, SwapOutlined,
-  UnorderedListOutlined, UserOutlined,
+  ApiOutlined, AuditOutlined, CheckOutlined, DashboardOutlined, DownOutlined, FileAddOutlined, FileProtectOutlined,
+  FileSearchOutlined, InboxOutlined, LoginOutlined, MonitorOutlined, NodeIndexOutlined, SafetyCertificateOutlined,
+  SettingOutlined, SwapOutlined, UnorderedListOutlined,
 } from '@ant-design/icons';
-import { Button, Layout, Menu, Space, Tag, Tooltip, Typography, type MenuProps } from 'antd';
+import { Dropdown, Layout, Menu, Tag, Tooltip, type MenuProps } from 'antd';
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
+import { useJumlahTugas } from '../auth/useJumlahTugas';
+import { cariUser, DUMMY_USERS, halamanAwal, KELOMPOK } from '../auth/users';
+import { IfgLogo, LangkahBadge, PeranAvatar, PocBadge, TugasBadge } from '../brand/Brand';
+import { WARNA } from '../theme';
 import { mockedGroups, ringkasMock } from '../mocks/enabled';
 
 // Build cluster tanpa mock (VITE_USE_MOCK=false) tidak menampilkan label ini.
@@ -49,55 +53,102 @@ const ALL_KEYS = [
 ];
 
 export default function AppLayout() {
-  const { session, hasRole, logout } = useAuth();
+  const { session, hasRole, login, logout } = useAuth();
   const nav = useNavigate();
   const { pathname } = useLocation();
   const mitra = hasRole('MITRA');
   const items = mitra ? MENU_MITRA : MENU_INTERNAL;
+  const aktif = cariUser(session?.user);
+  const [gantiTerbuka, setGantiTerbuka] = useState(false);
+  const tugas = useJumlahTugas(gantiTerbuka);
 
   const selected = useMemo(() => ALL_KEYS.find((k) => pathname === k || pathname.startsWith(`${k}/`)) ?? '/', [pathname]);
   const [openKeys, setOpenKeys] = useState<string[]>(() =>
     pathname.startsWith('/konfigurasi') ? ['konfigurasi'] : pathname.startsWith('/monitor') ? ['monitor'] : [],
   );
 
+  // "Ganti pengguna" per alur: badge langkah/tugas, centang pengguna aktif, tautan ke halaman masuk.
+  const gantiItems: MenuProps['items'] = [
+    ...KELOMPOK.map((k) => ({
+      type: 'group' as const,
+      key: `g-${k}`,
+      label: k,
+      children: DUMMY_USERS.filter((u) => u.kelompok === k).map((u) => ({
+        key: u.user,
+        label: (
+          <div className="okp-switch-item">
+            <PeranAvatar role={u.role} inisial={u.inisial} size={28} />
+            <div className="okp-switch-item__isi">
+              <div style={{ fontWeight: 600 }}>{u.jabatan}</div>
+              <div style={{ fontSize: 12, color: WARNA.teksSekunder }}>{u.user}</div>
+            </div>
+            {u.langkah && <LangkahBadge n={u.langkah} />}
+            <TugasBadge n={tugas[u.user]} />
+            <CheckOutlined style={{ color: WARNA.merah, visibility: u.user === session?.user ? 'visible' : 'hidden' }} />
+          </div>
+        ),
+      })),
+    })),
+    { type: 'divider' as const },
+    { key: '__login', icon: <LoginOutlined />, label: 'Kembali ke halaman masuk' },
+  ];
+
+  const gantiKe = (key: string) => {
+    setGantiTerbuka(false);
+    if (key === '__login') {
+      logout();
+      nav('/login', { replace: true });
+      return;
+    }
+    const u = cariUser(key);
+    if (!u || u.user === session?.user) return;
+    login({ user: u.user, roles: [u.role] });
+    nav(halamanAwal(u.role), { replace: true });
+  };
+
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Layout.Sider width={232} breakpoint="lg" collapsible theme="dark">
-        <div style={{ color: '#fff', padding: '18px 20px', fontWeight: 700, fontSize: 16, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-          {mitra ? 'Portal Mitra' : 'One Kafalah'}
-        </div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          items={items}
-          selectedKeys={[selected]}
-          openKeys={openKeys}
-          onOpenChange={setOpenKeys}
-          onClick={(e) => nav(e.key)}
-        />
-      </Layout.Sider>
+      <Layout.Header className="okp-header">
+        <IfgLogo height={40} />
+        <span className="okp-header__sep" />
+        <span className="okp-header__produk">One Kafalah</span>
+        {mitra && <Tag style={{ marginInlineEnd: 0 }}>Portal Mitra</Tag>}
+        <PocBadge />
+        <div style={{ flex: 1 }} />
+        {MOCK.length > 0 && (
+          <Tooltip title={`Data dummy MSW (VITE_USE_MOCK), bukan backend: ${MOCK.join(', ')}`}>
+            <Tag color="orange">MOCK: {MOCK.join(', ')}</Tag>
+          </Tooltip>
+        )}
+        <Dropdown
+          trigger={['click']}
+          open={gantiTerbuka}
+          onOpenChange={setGantiTerbuka}
+          placement="bottomRight"
+          menu={{ items: gantiItems, onClick: (e) => gantiKe(e.key), style: { maxHeight: '75vh', overflowY: 'auto' } }}
+        >
+          <button type="button" className="okp-chip-user" aria-label="Ganti pengguna">
+            <PeranAvatar role={aktif?.role ?? session?.roles[0] ?? ''} inisial={aktif?.inisial ?? '?'} size={32} />
+            <span style={{ display: 'grid', textAlign: 'left' }}>
+              <span className="okp-chip-user__nama">{aktif?.jabatan ?? session?.user}</span>
+              <span className="okp-chip-user__sub">{session?.user} · Ganti pengguna</span>
+            </span>
+            <DownOutlined style={{ fontSize: 11, color: WARNA.teksSekunder }} />
+          </button>
+        </Dropdown>
+      </Layout.Header>
       <Layout>
-        <Layout.Header style={{ background: '#fff', padding: '0 24px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
-          <Space>
-            {MOCK.length > 0 && (
-              <Tooltip title={`Data dummy MSW (VITE_USE_MOCK), bukan backend: ${MOCK.join(', ')}`}>
-                <Tag color="orange">MOCK: {MOCK.join(', ')}</Tag>
-              </Tooltip>
-            )}
-            <UserOutlined />
-            <Typography.Text strong>{session?.user}</Typography.Text>
-            {session?.roles.map((r) => <Tag color="green" key={r}>{r}</Tag>)}
-            <Button
-              icon={<LogoutOutlined />}
-              onClick={() => {
-                logout();
-                nav('/login', { replace: true });
-              }}
-            >
-              Ganti Pengguna
-            </Button>
-          </Space>
-        </Layout.Header>
+        <Layout.Sider width={232} breakpoint="lg" collapsible theme="light" style={{ borderRight: `1px solid ${WARNA.border}` }}>
+          <Menu
+            mode="inline"
+            items={items}
+            selectedKeys={[selected]}
+            openKeys={openKeys}
+            onOpenChange={setOpenKeys}
+            onClick={(e) => nav(e.key)}
+            style={{ borderInlineEnd: 0, paddingTop: 8 }}
+          />
+        </Layout.Sider>
         <Layout.Content style={{ margin: 24 }}>
           <Outlet />
         </Layout.Content>

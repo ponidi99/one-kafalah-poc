@@ -6,7 +6,7 @@ import { klaim, originasi, sertifikat } from '../api/client';
 import type {
   AuditTrail, IntegrationLog, Klaim, Koneksi, MatriksBaris, OutboxEvent, Permohonan, PksRingkas, TagihanIjk,
 } from '../api/types';
-import { formatRupiah, formatTanggal, formatWaktu, StatusTag } from '../utils/format';
+import { formatRupiah, formatTanggal, formatWaktu, NadaTag, StatusTag } from '../utils/format';
 import DataTablePage from './DataTablePage';
 
 export function DashboardPage() {
@@ -60,7 +60,7 @@ export function PksPage() {
         { title: 'Mitra', dataIndex: 'namaMitra' },
         { title: 'Produk', render: (_, r) => `${r.kodeProduk} – ${r.namaProduk}` },
         { title: 'Masa Berlaku', render: (_, r) => `${formatTanggal(r.tanggalAwal)} s.d. ${formatTanggal(r.tanggalAkhir)}` },
-        { title: 'Versi Aktif', dataIndex: 'versiAktif', render: (v) => (v ? <Tag color="green">v{v}</Tag> : '-') },
+        { title: 'Versi Aktif', dataIndex: 'versiAktif', render: (v) => (v ? <NadaTag nada="sukses">v{v}</NadaTag> : '-') },
         { title: 'Berlaku Mulai', dataIndex: 'berlakuMulai', render: formatTanggal },
       ]}
     />
@@ -170,7 +170,7 @@ export function EventFahPage() {
       refetchInterval={5000}
       columns={[
         { title: 'Waktu', dataIndex: 'occurredAt', render: formatWaktu },
-        { title: 'Topic', dataIndex: 'topic', render: (v) => <Tag color="geekblue">{v}</Tag> },
+        { title: 'Topic', dataIndex: 'topic', render: (v) => <NadaTag nada="netral">{v}</NadaTag> },
         { title: 'Event', dataIndex: 'eventType' },
         { title: 'Jenis Transaksi', render: (_, r) => String(r.data?.jenisTransaksi ?? '-') },
         { title: 'Referensi', render: (_, r) => String(r.data?.referensi ?? r.data?.nomorSertifikat ?? '-') },
