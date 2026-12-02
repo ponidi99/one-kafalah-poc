@@ -59,6 +59,15 @@ Response (ringkas):
   "nilaiPenjaminan": 225000000, "ijk": 4836520, "serviceCharge": 4896520,
   "hasilRules": [{ "kode": "R06", "lulus": true, "pesan": "Plafond ≤ batas CAC → CAC" }], "pksVersi": 1 }
 ```
+- `POST /api/permohonan/preview`: body sama dengan request permohonan (`nik`/`namaTerjamin` boleh kosong); response =
+  hasil `/api/ijk/hitung` + `jenis` (keputusan R06 dari params PKS aktif: `CAC`/`CBC`) + `pksVersi`. Input tidak valid → 400.
+- `GET /api/permohonan` (daftar, terbaru dulu): field response permohonan tanpa `riwayatPersetujuan`/`levelDibutuhkan`.
+- `GET /api/permohonan/{id}`: response permohonan lengkap (juga `pksId, nomorPks, kanal, kodeCabang, asalData, nik,
+  namaTerjamin, plafond, tenorBulan, marginPerTahun, tanggalAkad, biayaMeterai, biayaAdministrasi, dibuatOleh, dibuatPada`) +
+  `riwayatPersetujuan: [{ level, jabatan, keputusan, catatan, diputusOleh, diputusPada }]` (tabel `persetujuan`) +
+  `levelDibutuhkan: [{ level, jabatan, nilaiMin }]` (hanya CBC; level yang dihitung saat proses dimulai).
+- `POST /api/tugas/{taskId}/selesai` → `{ taskId, permohonanId, status }` (status permohonan setelah keputusan). Role user
+  harus sama dengan `jabatan` tugas → selain itu 403; `TOLAK` tanpa catatan → 400.
 
 ### Lain-lain
 | GET | `/api/ods/nasabah?nik=` | Baca dari koneksi `ODS_SOURCE` aktif; response menyertakan `sumber` (nama database) |
@@ -133,6 +142,8 @@ Mapping COA (dummy, di `application.yml` masing-masing):
 | Endpoint | Field minimal |
 |---|---|
 | `POST /api/permohonan` (originasi) | `id, nomor, status, jenis, cif, cifSumber, nilaiPenjaminan, ijk, serviceCharge, hasilRules[{kode,lulus,pesan}], pksVersi` |
+| `POST /api/permohonan/preview` | `nilaiPenjaminan, ijk, biayaMeterai, biayaAdministrasi, serviceCharge, jadwal, jenis, pksVersi` |
+| `GET /api/permohonan/{id}` | field `POST /api/permohonan` + `namaTerjamin, nik, plafond, riwayatPersetujuan[{level, jabatan, keputusan, catatan, diputusOleh, diputusPada}]` |
 | `GET /api/tugas` (originasi) | `[{taskId, permohonanId, nomorPermohonan, level, jabatan, nilaiPenjaminan, dibuatPada}]` |
 | `GET /api/ods/nasabah` | `{sumber, data:[{nik, nama, produk, nomorSertifikat, outstanding, kolektibilitas, asalData}]}` |
 | `POST /api/koneksi/draft/{id}/test` | `{sukses, latencyMs, pesan, diujiPada}` |

@@ -1,18 +1,23 @@
 import {
-  ApiOutlined, AuditOutlined, DashboardOutlined, FileAddOutlined, FileProtectOutlined, FileSearchOutlined,
+  ApiOutlined, AuditOutlined, DashboardOutlined, FileAddOutlined, FileProtectOutlined, FileSearchOutlined, InboxOutlined,
   LogoutOutlined, MonitorOutlined, NodeIndexOutlined, SafetyCertificateOutlined, SettingOutlined, SwapOutlined,
   UnorderedListOutlined, UserOutlined,
 } from '@ant-design/icons';
-import { Button, Layout, Menu, Space, Tag, Typography, type MenuProps } from 'antd';
+import { Button, Layout, Menu, Space, Tag, Tooltip, Typography, type MenuProps } from 'antd';
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
+import { mockedGroups, ringkasMock } from '../mocks/enabled';
+
+// Build cluster tanpa mock (VITE_USE_MOCK=false) tidak menampilkan label ini.
+const MOCK = import.meta.env.VITE_USE_MOCK === 'false' ? [] : ringkasMock(mockedGroups());
 
 type Item = Required<MenuProps>['items'][number];
 
 const MENU_INTERNAL: Item[] = [
   { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
   { key: '/penjaminan', icon: <SafetyCertificateOutlined />, label: 'Penjaminan' },
+  { key: '/persetujuan', icon: <InboxOutlined />, label: 'Inbox Persetujuan' },
   { key: '/klaim', icon: <FileProtectOutlined />, label: 'Klaim' },
   {
     key: 'konfigurasi', icon: <SettingOutlined />, label: 'Konfigurasi',
@@ -39,7 +44,7 @@ const MENU_MITRA: Item[] = [
 ];
 
 const ALL_KEYS = [
-  '/penjaminan/baru', '/penjaminan', '/klaim', '/konfigurasi/pks', '/konfigurasi/matriks', '/konfigurasi/koneksi',
+  '/penjaminan/baru', '/penjaminan', '/persetujuan', '/klaim', '/konfigurasi/pks', '/konfigurasi/matriks', '/konfigurasi/koneksi',
   '/monitor/audit', '/monitor/integrasi', '/monitor/event-fah',
 ];
 
@@ -74,6 +79,11 @@ export default function AppLayout() {
       <Layout>
         <Layout.Header style={{ background: '#fff', padding: '0 24px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
           <Space>
+            {MOCK.length > 0 && (
+              <Tooltip title={`Data dummy MSW (VITE_USE_MOCK), bukan backend: ${MOCK.join(', ')}`}>
+                <Tag color="orange">MOCK: {MOCK.join(', ')}</Tag>
+              </Tooltip>
+            )}
             <UserOutlined />
             <Typography.Text strong>{session?.user}</Typography.Text>
             {session?.roles.map((r) => <Tag color="green" key={r}>{r}</Tag>)}

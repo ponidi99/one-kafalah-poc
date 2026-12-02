@@ -4,9 +4,12 @@ import { RequireAuth, useAuth } from './auth/AuthContext';
 import AppLayout from './layout/AppLayout';
 import LoginPage from './pages/LoginPage';
 import {
-  AuditPage, DashboardPage, EventFahPage, IntegrasiPage, KlaimPage, KoneksiPage, MatriksPage, NotFoundPage,
-  PermohonanBaruPage, PermohonanListPage, PksPage,
+  AuditPage, DashboardPage, EventFahPage, IntegrasiPage, KlaimPage, KoneksiPage, MatriksPage, NotFoundPage, PksPage,
 } from './pages/pages';
+import InboxPage from './pages/penjaminan/InboxPage';
+import PermohonanBaruPage from './pages/penjaminan/PermohonanBaruPage';
+import PermohonanDetailPage from './pages/penjaminan/PermohonanDetailPage';
+import PermohonanListPage from './pages/penjaminan/PermohonanListPage';
 
 /** Mitra hanya boleh membuka halaman permohonan; halaman lain diarahkan ke "Permohonan Baru". */
 function Internal({ children }: { children: ReactNode }) {
@@ -22,6 +25,8 @@ export default function AppRoutes() {
         <Route index element={<Internal><DashboardPage /></Internal>} />
         <Route path="penjaminan" element={<PermohonanListPage />} />
         <Route path="penjaminan/baru" element={<PermohonanBaruPage />} />
+        <Route path="penjaminan/:id" element={<PermohonanDetailPage />} />
+        <Route path="persetujuan" element={<Internal><InboxPage /></Internal>} />
         <Route path="klaim" element={<Internal><KlaimPage /></Internal>} />
         <Route path="konfigurasi">
           <Route index element={<Navigate to="pks" replace />} />
