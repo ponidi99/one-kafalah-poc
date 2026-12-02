@@ -168,7 +168,7 @@ for m in library/postgres:17=postgres:17 apache/kafka:3.9.0=kafka:3.9.0 wiremock
          library/eclipse-temurin:21-jre=eclipse-temurin:21-jre nginxinc/nginx-unprivileged:1.28-alpine=nginx-unprivileged:1.28-alpine; do
   oc image mirror --insecure=true --filter-by-os=linux/amd64 "docker.io/${m%%=*}" "$REG/onekafalah-dev/${m##*=}"
 done
-oc image mirror --insecure=true --filter-by-os=linux/amd64 docker.redpanda.com/redpandadata/console:v2.8.0 "$REG/onekafalah-dev/redpanda-console:v2.8.0"
+oc image mirror --insecure=true --filter-by-os=linux/amd64 docker.io/redpandadata/console:v2.8.0 "$REG/onekafalah-dev/redpanda-console:v2.8.0"
 bash scripts/ocp/bootstrap.sh onekafalah-dev     # sekarang memakai image hasil mirror
 ```
 

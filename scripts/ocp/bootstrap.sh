@@ -38,6 +38,12 @@ import() {
     echo "   ok   $is:$tag  <- $SRC_NS"
     return
   fi
+  # Sumber image berubah (mis. pindah registry)? import-image --from menolak mengganti sumber tag yang sudah ada:
+  # arahkan ulang dulu. Tag hasil mirror (push, tanpa spec.from) tidak disentuh.
+  local cur; cur=$(oc get is "$is" -n "$NS" -o jsonpath="{.spec.tags[?(@.name==\"$tag\")].from.name}" 2>/dev/null || true)
+  if [ -n "$cur" ] && [ "$cur" != "$src" ]; then
+    oc tag --source=docker "$src" "$NS/$is:$tag" --reference-policy=local >/dev/null
+  fi
   if oc import-image "$is:$tag" --from="$src" --confirm --reference-policy=local -n "$NS" >/dev/null 2>&1 \
      && oc get istag "$is:$tag" -n "$NS" >/dev/null 2>&1; then
     oc set image-lookup "$is" -n "$NS" >/dev/null
@@ -52,7 +58,8 @@ import() {
 echo "== Impor image"
 import postgres         17          docker.io/library/postgres:17
 import kafka            3.9.0       docker.io/apache/kafka:3.9.0
-import redpanda-console v2.8.0      docker.redpanda.com/redpandadata/console:v2.8.0
+# Redpanda Console dari docker.io (image sama); proxy docker.redpanda.com kena rate limit pull anonim (toomanyrequests).
+import redpanda-console v2.8.0      docker.io/redpandadata/console:v2.8.0
 import wiremock         3.9.1       docker.io/wiremock/wiremock:3.9.1
 if [ "$MODE" = dev ]; then
   import eclipse-temurin    21-jre      docker.io/library/eclipse-temurin:21-jre
@@ -77,6 +84,13 @@ echo "== Manifest diterapkan"
 
 # 6. Tunggu infra siap
 for d in postgres kafka wiremock-ifgid kafka-console; do
+  # Pod yang dibuat sebelum ImageStreamTag ada (impor gagal di run sebelumnya) tidak pernah me-resolve image lokal dan
+  # macet di ImagePullBackOff selamanya: buat ulang pod-nya sekarang setelah impor/mirror berhasil.
+  if oc get pods -n "$NS" -l app=$d -o jsonpath='{.items[*].status.containerStatuses[*].state.waiting.reason}' 2>/dev/null \
+       | grep -qE 'ImagePullBackOff|ErrImagePull'; then
+    echo "   $d macet ImagePullBackOff -> rollout restart"
+    oc rollout restart deploy/$d -n "$NS" >/dev/null
+  fi
   oc rollout status deploy/$d -n "$NS" --timeout=300s || { echo "!! $d belum siap: oc describe pod -l app=$d / oc logs deploy/$d"; }
 done
 

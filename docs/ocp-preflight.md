@@ -38,7 +38,8 @@ ada kuota/LimitRange, dan kapasitas worker sangat longgar.
 | Proxy cluster | Tidak ada (`proxy/cluster` kosong) | Egress langsung | – |
 | Mirror (ICSP/IDMS/ITMS) | Tidak ada | Cluster bukan disconnected | – |
 | ImageStream bawaan `openshift` | 59 ImageStream, **0 error impor** (registry.redhat.io) | Cluster punya akses internet keluar | – |
-| docker.io / docker.redpanda.com dari cluster | **Belum diuji langsung** (butuh membuat resource) | Hampir pasti bisa, tapi Docker Hub membatasi pull anonim per IP (TechZone = IP egress bersama) | Bootstrap akan menguji. Bila `GAGAL <image>` / `toomanyrequests`: jalankan mirror dari laptop (docs/06 §9). Laptop sudah bisa menjangkau kedua registry (HTTP 401 = endpoint hidup) |
+| docker.io dari cluster | Diuji saat bootstrap: **semua image docker.io OK** | – | – |
+| docker.redpanda.com | **`toomanyrequests`** (rate limit pull anonim), dari cluster **dan** dari laptop | Mirror dari laptop juga tidak menolong | Sudah diperbaiki: Redpanda Console diambil dari `docker.io/redpandadata/console` (lihat *Hasil bootstrap*) |
 
 ## Kuota project
 
@@ -102,7 +103,31 @@ Bahkan seluruh **limit** (±14 vCPU / ±10.4 GiB) muat di satu worker. Kapasitas
 4. **`oc` 5.0.1 vs server 4.20**: samakan versi bila memungkinkan.
 5. **`kube:admin`**: buat akun per developer sebelum Kamis supaya token admin tidak beredar.
 
+## Hasil bootstrap `onekafalah-dev` (prompt 0.2, 2 Des 2026)
+
+Jalur: **normal** (PVC, impor langsung dari internet). Butuh 4 kali menjalankan `bootstrap.sh`: tiga masalah
+di bawah ini ditemukan dan diperbaiki di repo, bukan dengan patch manual di cluster.
+
+| Verifikasi | Hasil |
+|---|---|
+| Pod infra | postgres, kafka, kafka-console, wiremock-ifgid **Running 1/1**; pod aplikasi `ImagePullBackOff` (normal sebelum build) |
+| PostgreSQL | PVC `postgres-data` **Bound** 2 Gi di `ocs-storagecluster-ceph-rbd`; pod memakai SCC `anyuid` |
+| (1) Database | `originasi`, `sertifikat_ijk`, `klaim`, `ods_jpas`, `ods_jamsyar` ada; `nasabah_existing` berisi **3 baris** di `ods_jpas` dan **3 baris** di `ods_jamsyar` |
+| (2) Kafka | `kafka-topics.sh` create → list → delete topic `preflight-test` berhasil |
+| (3) WireMock | via `oc port-forward svc/wiremock-ifgid 8091:8080`: `/a/health` → 200 `{"status":"UP","instance":"IFG-ID-A"}`, `/b/health` → 200 `IFG-ID-B` |
+| (4) Route kafka-console | `curl -k https://kafka-console-onekafalah-dev.apps.itz-myf2cg…` → **HTTP 200** |
+
+### Perbaikan
+
+| # | Gejala | Penyebab | Perbaikan (file) |
+|---|---|---|---|
+| 1 | `GAGAL redpanda-console:v2.8.0`; status ImageStream `toomanyrequests: You have reached your unauthenticated pull rate limit` | `docker.redpanda.com` adalah proxy ke Docker Hub dengan kuota anonim sendiri yang sudah habis (juga dari laptop, jadi mirror tidak menolong) | Sumber image diganti ke `docker.io/redpandadata/console:v2.8.0` (image sama, repo resmi Redpanda di Docker Hub) – `scripts/ocp/bootstrap.sh`, perintah mirror di `docs/06-OPENSHIFT.md` §9 |
+| 2 | Run ulang tetap `GAGAL`: `the tag "v2.8.0" points to "docker.redpanda.com/…" - use the 'tag' command` | `oc import-image --from` tidak mau mengganti sumber tag yang sudah ada, jadi bootstrap tidak idempoten saat sumber image berubah | `import()` di `bootstrap.sh`: bila `spec.from` tag berbeda dari sumber baru, arahkan ulang dulu dengan `oc tag --source=docker`. Tag hasil mirror (tanpa `spec.from`) tidak disentuh |
+| 3 | Setelah image ada, kafka-console tetap `ImagePullBackOff` (menarik `docker.io/library/redpanda-console`) | Pod dibuat saat ImageStreamTag belum ada, jadi nama image tidak di-resolve ke registry internal (resolusi hanya saat pod dibuat). `rollout restart` tidak menolong karena strategi `RollingUpdate`: pod lama yang tidak pernah Ready menahan pod baru, sehingga ReplicaSet menumpuk | `deploy/openshift/infra.yaml`: kafka-console dan wiremock-ifgid memakai `strategy: Recreate` (seperti postgres/kafka; `rollingUpdate: null` agar `oc apply` bisa mengubah Deployment yang sudah ada). `bootstrap.sh` langkah 6: deployment infra yang podnya `ImagePullBackOff`/`ErrImagePull` di-`rollout restart` sebelum ditunggu |
+
+Catatan: `bootstrap.sh` tetap keluar dengan kode 0 walau ada deployment infra yang belum siap (hanya mencetak `!!`).
+Selalu periksa output dan `oc get pods` setelah bootstrap.
+
 ## Langkah berikut
 
-Prompt **0.2 Bootstrap**: `bash scripts/ocp/bootstrap.sh onekafalah-dev`. Checkpoint: postgres, kafka, kafka-console,
-wiremock-ifgid `Running 1/1`; PVC `postgres-data` `Bound` di `ocs-storagecluster-ceph-rbd`.
+Prompt **0.3 [PLAN]** – kerangka layanan, lalu **0.4** `bash scripts/ocp/build.sh services`.
