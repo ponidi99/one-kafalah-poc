@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,20 +33,26 @@ public class KonfigurasiService {
 	private final Map<TipeKonfigurasi, ConfigApplier> appliers = new EnumMap<>(TipeKonfigurasi.class);
 	private final AuditService auditService;
 	private final OutboxWriter outboxWriter;
+	private final ApplicationEventPublisher events;
 	private final JsonMapper mapper;
 	private final Clock clock;
 
 	public KonfigurasiService(KonfigurasiDraftRepository draftRepository, List<ConfigApplier> appliers,
-			AuditService auditService, OutboxWriter outboxWriter, JsonMapper mapper, Clock clock) {
+			AuditService auditService, OutboxWriter outboxWriter, ApplicationEventPublisher events, JsonMapper mapper,
+			Clock clock) {
 		this.draftRepository = draftRepository;
 		appliers.forEach(a -> this.appliers.put(a.tipe(), a));
 		this.auditService = auditService;
 		this.outboxWriter = outboxWriter;
+		this.events = events;
 		this.mapper = mapper;
 		this.clock = clock;
 	}
 
-	/** Isi event {@code config.changed} (docs/02 §4). */
+	/**
+	 * Isi event {@code config.changed} (docs/02 §4). Juga diterbitkan sebagai event aplikasi lokal agar cache di service
+	 * ini (mis. {@link ConnectionRegistryService}) di-evict segera setelah commit approve.
+	 */
 	public record ConfigChanged(TipeKonfigurasi tipe, String kode, int versi) {
 	}
 
@@ -84,8 +91,10 @@ public class KonfigurasiService {
 		draft.setujui(approver.username(), sekarang);
 		auditService.catat(draft.getTipe().name(), draft.getReferensi(), "APPROVE", hasil.sebelumJson(),
 				hasil.sesudahJson());
+		ConfigChanged changed = new ConfigChanged(draft.getTipe(), hasil.kode(), hasil.versi());
 		outboxWriter.tulis(OutboxWriter.TOPIC_CONFIG_CHANGED, draft.getTipe() + ":" + hasil.kode(), "ConfigChanged",
-				new ConfigChanged(draft.getTipe(), hasil.kode(), hasil.versi()));
+				changed);
+		events.publishEvent(changed);
 		log.info("Draft {} {} disetujui oleh {} → {} versi {} AKTIF", id, draft.getTipe(), approver.username(),
 				hasil.kode(), hasil.versi());
 		return DraftView.dari(draft, mapper);

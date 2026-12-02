@@ -30,6 +30,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
@@ -44,6 +45,7 @@ class KonfigurasiServiceTest {
 	private final AuditTrailRepository auditRepository = mock();
 	private final OutboxEventRepository outboxRepository = mock();
 	private final ConfigApplier pksApplier = mock();
+	private final ApplicationEventPublisher events = mock();
 	private KonfigurasiService service;
 	private KonfigurasiDraft draft;
 
@@ -53,7 +55,7 @@ class KonfigurasiServiceTest {
 		when(auditRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 		when(outboxRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 		service = new KonfigurasiService(draftRepository, List.of(pksApplier), new AuditService(auditRepository, CLOCK),
-				new OutboxWriter(outboxRepository, mapper, CLOCK), mapper, CLOCK);
+				new OutboxWriter(outboxRepository, mapper, CLOCK), events, mapper, CLOCK);
 		draft = KonfigurasiDraft.baru(TipeKonfigurasi.PKS, "1", "{\"params\":{}}", "{\"versi\":1}", "admin.konfig",
 				"ubah tarif", OffsetDateTime.now(CLOCK));
 		when(draftRepository.findForUpdate(7L)).thenReturn(Optional.of(draft));
@@ -121,6 +123,7 @@ class KonfigurasiServiceTest {
 		assertThat(hasil.status()).isEqualTo(StatusDraft.DISETUJUI);
 		assertThat(hasil.diputusOleh()).isEqualTo("approver.konfig");
 		verify(pksApplier).terapkan(draft, "approver.konfig", OffsetDateTime.now(CLOCK));
+		verify(events).publishEvent(new KonfigurasiService.ConfigChanged(TipeKonfigurasi.PKS, "1", 2));
 
 		ArgumentCaptor<AuditTrail> audit = ArgumentCaptor.forClass(AuditTrail.class);
 		verify(auditRepository).save(audit.capture());

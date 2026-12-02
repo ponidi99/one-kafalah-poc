@@ -99,6 +99,17 @@ public record PksParams(
 		return hasil;
 	}
 
+	/**
+	 * Jenis pengajuan untuk plafond ini: CAC bila PKS mengizinkan CAC dan plafond ≤ batasPlafonCac, selain itu CBC bila
+	 * diizinkan; {@code null} bila tidak ada jenis yang cocok (permohonan akan ditolak rule R06).
+	 */
+	public String jenisUntuk(BigDecimal plafond) {
+		if (jenisPengajuan.contains("CAC") && plafond.compareTo(batasPlafonCac) <= 0) {
+			return "CAC";
+		}
+		return jenisPengajuan.contains("CBC") ? "CBC" : null;
+	}
+
 	/** Aturan kelengkapan dan konsistensi parameter. */
 	public void validasi() {
 		List<String> kesalahan = new ArrayList<>();

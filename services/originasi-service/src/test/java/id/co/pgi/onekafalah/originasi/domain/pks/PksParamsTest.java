@@ -72,4 +72,14 @@ public class PksParamsTest {
 			.isInstanceOf(PksParams.ParamsTidakValidException.class)
 			.hasMessageContaining("Parameter wajib diisi");
 	}
+
+	@Test
+	void jenisPengajuanMengikutiBatasPlafonCac() {
+		PksParams p = PksParams.dariJson(mapper, PKS_001);
+		assertThat(p.jenisUntuk(new BigDecimal("300000000"))).isEqualTo("CAC");
+		assertThat(p.jenisUntuk(new BigDecimal("500000000"))).isEqualTo("CAC");
+		assertThat(p.jenisUntuk(new BigDecimal("1200000000"))).isEqualTo("CBC");
+		PksParams hanyaCac = mapper.treeToValue(PksParams.gabung(mapper, PKS_001, Map.of("jenisPengajuan", java.util.List.of("CAC"))), PksParams.class);
+		assertThat(hanyaCac.jenisUntuk(new BigDecimal("1200000000"))).isNull();
+	}
 }

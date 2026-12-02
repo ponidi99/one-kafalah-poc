@@ -1,5 +1,6 @@
 package id.co.pgi.onekafalah.originasi.api;
 
+import id.co.pgi.onekafalah.originasi.domain.integrasi.IntegrasiGagalException;
 import id.co.pgi.onekafalah.originasi.infra.web.CorrelationIdFilter;
 import jakarta.validation.ConstraintViolationException;
 import java.time.OffsetDateTime;
@@ -60,6 +61,14 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
 				"Data bertentangan dengan data yang sudah ada.");
 		problem.setTitle("Konflik data");
 		return createResponseEntity(problem, new HttpHeaders(), HttpStatus.CONFLICT, request);
+	}
+
+	@ExceptionHandler(IntegrasiGagalException.class)
+	public ResponseEntity<Object> handleIntegrasiGagal(IntegrasiGagalException ex, WebRequest request) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, ex.getMessage());
+		problem.setTitle("Integrasi gagal");
+		problem.setProperty("kodeKoneksi", ex.getKodeKoneksi());
+		return createResponseEntity(problem, new HttpHeaders(), HttpStatus.BAD_GATEWAY, request);
 	}
 
 	/** Fallback: detail internal hanya di log (dengan correlation id), tidak dikirim ke klien. */

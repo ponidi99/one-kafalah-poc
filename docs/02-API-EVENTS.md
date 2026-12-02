@@ -40,7 +40,7 @@ Pola draft/submit/approve yang sama dipakai untuk matriks dan koneksi (`/api/kon
 | POST | `/api/konfigurasi/draft/{draftId}/approve` | Ditolak (409) bila test terakhir tidak sukses |
 
 ### Penjaminan
-| POST | `/api/permohonan/preview` | Hitung tanpa simpan (memanggil `sertifikat-ijk /api/ijk/hitung`) |
+| POST | `/api/permohonan/preview` | Hitung tanpa simpan (memanggil `sertifikat-ijk /api/ijk/hitung` dengan params PKS aktif). Body = request permohonan (wajib `pksId, plafond, tenorBulan`; `marginPerTahun` wajib bila PKS OUTSTANDING/ANUITAS → selain itu 400). Response = respons `/api/ijk/hitung` + `pksId, nomorPks, pksVersi, jenis (CAC/CBC), plafond, tenorBulan`; engine tak terjangkau → 502 |
 | POST | `/api/permohonan` | Submit (web) |
 | POST | `/api/h2h/v1/permohonan` | Submit H2H, header `X-API-Key: demo-bsn-key` |
 | GET | `/api/permohonan?status=` | Daftar |
@@ -63,10 +63,12 @@ Response (ringkas):
 ### Lain-lain
 | GET | `/api/ods/nasabah?nik=` | Baca dari koneksi `ODS_SOURCE` aktif; response menyertakan `sumber` (nama database) |
 | GET | `/api/audit?entitas=&entitasId=` | Audit trail |
-| GET | `/api/integration-log?kode=` | Log integrasi (endpoint, status, latency) |
+| GET | `/api/integration-log?kode=&limit=50` | Log integrasi per percobaan, terbaru dulu: `[{id, kodeKoneksi, endpoint, metode, requestBody, responseBody, httpStatus, sukses, latencyMs, correlationId, waktu}]` |
+| POST | `/api/ifgid/cif` | Uji pembentukan CIF lewat koneksi `IFG_ID` aktif. Body `{ "nik", "nama" }` → `{ cif, sumber, endpoint }`; gagal setelah retry → 502 |
 
 IFG ID (WireMock): `POST {IFG_ID}/ifgid/v1/cif` body `{ "nik": "...", "nama": "..." }` → `{ "cif": "CIF-A-...", "sumber": "IFG-ID-A" }`.
 Endpoint B mengembalikan prefix `CIF-B-` dan `"sumber": "IFG-ID-B"`. Health: `GET {IFG_ID}/health`.
+Client IFG ID membaca `url`, `timeoutMs`, `retry` (= jumlah ulang setelah percobaan pertama; hanya untuk error jaringan/timeout/5xx) dari registry tiap panggilan; satu baris `integration_log` per percobaan.
 
 ## 2. sertifikat-ijk-service (8082)
 | Method | Path | Keterangan |
