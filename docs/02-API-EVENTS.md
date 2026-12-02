@@ -88,6 +88,8 @@ Endpoint B mengembalikan prefix `CIF-B-` dan `"sumber": "IFG-ID-B"`. Health: `GE
 { "nilaiPenjaminan": 225000000, "ijk": 4836520, "biayaMeterai": 10000, "biayaAdministrasi": 50000,
   "serviceCharge": 4896520, "jadwal": [{ "bulan": 1, "outstandingAwal": 300000000, "ijkBulan": 375000 }] }
 ```
+`params.skemaAngsuran` wajib bila `metodeIjk = OUTSTANDING`; `marginPerTahun` wajib bila skema `ANUITAS` (selain itu 400 problem+json).
+Nominal hasil dalam rupiah utuh; baris `jadwal` dibulatkan untuk tampilan, `ijk` = jumlah nilai bulanan sebelum dibulatkan.
 
 ## 3. klaim-service (8083)
 | Method | Path | Keterangan |
