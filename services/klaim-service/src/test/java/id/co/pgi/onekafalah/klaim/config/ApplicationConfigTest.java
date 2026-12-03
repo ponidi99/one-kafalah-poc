@@ -47,4 +47,18 @@ class ApplicationConfigTest {
 		assertThat(props.getProperty("management.endpoint.health.probes.enabled")).isEqualTo("true");
 		assertThat(props.getProperty("server.shutdown")).isEqualTo("graceful");
 	}
+
+	@Test
+	void flowableHanyaProcessEngineHemat() {
+		assertThat(props.getProperty("flowable.async-executor-activate")).isEqualTo("false");
+		assertThat(props.getProperty("flowable.history-level")).isEqualTo("activity");
+		assertThat(props.getProperty("flowable.database-schema-update")).isEqualTo("true");
+	}
+
+	@Test
+	void coaUtangKlaimSesuaiDocs02() {
+		assertThat(props.getProperty("onekafalah.coa.utang-klaim.debit.kode")).isEqualTo("5.1.1.01");
+		assertThat(props.getProperty("onekafalah.coa.utang-klaim.kredit.kode")).isEqualTo("2.1.2.01");
+		assertThat(props.getProperty("onekafalah.fah.topic-default")).isEqualTo("fah.jurnal.v1");
+	}
 }

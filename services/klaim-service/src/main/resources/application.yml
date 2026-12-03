@@ -42,6 +42,14 @@ spring:
     problemdetails:
       enabled: true
 
+flowable:                             # CLAUDE.md "Resource budget": process engine saja, tanpa async executor
+  async-executor-activate: false
+  history-level: activity
+  database-schema-update: true        # tabel ACT_* di DB klaim, dikelola Flowable (bukan Flyway)
+  idm:
+    enabled: false                    # candidateGroups = role dari header X-Roles; tidak butuh tabel IDM
+  # BPMN: classpath processes/*.bpmn20.xml (auto-deploy default Flowable)
+
 management:
   endpoints:
     web:
@@ -65,3 +73,11 @@ logging:
 
 onekafalah:
   originasi-url: ${ORIGINASI_URL:http://localhost:8081}
+  klaim:
+    format-nomor: "KLM/{CABANG}/{YYYY}/{SEQ5}"   # nomor klaim (bukan parameter PKS); nomor SK dari formatNomorSkKlaim
+  fah:
+    topic-default: fah.jurnal.v1      # dipakai bila Connection Registry FAH_TOPIC tidak terbaca (404/timeout)
+  coa:                                # mapping COA dummy, docs/02 §4
+    utang-klaim:
+      debit:  { kode: "5.1.1.01", nama: "Beban Klaim" }
+      kredit: { kode: "2.1.2.01", nama: "Utang Klaim" }

@@ -142,6 +142,24 @@ statusIjk, status, klaimParams, diperbaruiPada }` (`nama` = nama terjamin; `stat
 `klaimParams` sertifikat; tanggal pengajuan = hari ini (WIB). `checklist` selalu K01–K06 urut kode;
 `nilaiDisetujui` = `nilaiDiajukan` (dibulatkan ke rupiah) bila semua lulus, selain itu `null`.
 
+`POST /api/klaim` → 201, objek klaim: `{ id, nomor, nomorSertifikat, status, kolektibilitas, hariTunggakan,
+tanggalWanprestasi, outstandingPokok, nilaiDiajukan, nilaiDisetujui, nomorSk, checklist, riwayatPersetujuan[{level,
+jabatan, keputusan, catatan, diputusOleh, diputusPada}], dibuatOleh, dibuatPada }` (sama untuk `GET /api/klaim` dan
+`/{id}`). Nomor klaim `KLM/{CABANG}/{YYYY}/{SEQ5}` (`onekafalah.klaim.format-nomor`, bukan parameter PKS). Gagal
+validasi → disimpan `DITOLAK_SISTEM` tanpa proses; lulus → `MENUNGGU_PERSETUJUAN`, level dari
+`GET originasi /api/matriks/levels?proses=KLAIM&nilai={nilaiDisetujui}` (cache, dibuang saat `config.changed` MATRIKS).
+401 tanpa `X-User`; 409 bila sertifikat sudah punya klaim `MENUNGGU_PERSETUJUAN`; 503 bila matriks tidak terbaca
+(tidak ada yang tersimpan).
+`GET /api/tugas` (klaim) item: `{ taskId, klaimId, nomorKlaim, level, jabatan, nilaiKlaim, dibuatPada }`; tanpa `role`
+dipakai role pertama dari `X-Roles`. `POST /api/tugas/{taskId}/selesai` body `{ "keputusan": "SETUJU|TOLAK",
+"catatan": "..." }` → `{ taskId, klaimId, nomorKlaim, level, jabatan, keputusan, statusKlaim, prosesSelesai, nomorSk }`;
+403 bila role ≠ `jabatan` tugas, 400 bila `TOLAK` tanpa catatan, 404 bila tugas tidak ada, 409 bila klaim tidak
+`MENUNGGU_PERSETUJUAN`. Disetujui di level terakhir → `DISETUJUI`, nomor SK dari `formatNomorSkKlaim` snapshot
+sertifikat (urutan per prefix di `nomor_urut`), `sertifikat-ref` → `KLAIM`, jurnal `UTANG_KLAIM` (referensi = nomor
+klaim, jumlah = `nilaiDisetujui`) ke topic FAH aktif. Setiap pengajuan/keputusan menulis `audit_trail`.
+`GET /api/klaim/{id}/sk-pdf` → `application/pdf` (`inline`), dirender saat diminta; 409 bila klaim belum `DISETUJUI`.
+`GET /api/outbox` (klaim) → 100 event `TERKIRIM` terbaru: envelope §4 + `topic` Kafka sebenarnya.
+
 ## 4. Event Kafka
 Envelope semua event:
 ```json
@@ -186,3 +204,8 @@ Mapping COA (dummy, di `application.yml` masing-masing):
 ## 6. Admin (hanya profil `docker`/`demo`)
 `POST /api/admin/reset-demo` di ketiga service: hapus data transaksi dan process instance Flowable, kembalikan
 konfigurasi ke seed (originasi), lalu terbitkan `config.changed`. Dipakai `scripts/reset-demo.sh`.
+Header `X-User` + `X-Roles: ADMIN_KONFIGURASI` (selain itu 403). sertifikat-ijk: kosongkan `tagihan_ijk`,
+`sertifikat`, `nomor_urut`, `outbox_event`, `processed_event` lalu muat ulang seed (sertifikat migrasi) → respons
+`{ tagihanDihapus, sertifikatDihapus }`. klaim: hapus instance Flowable `persetujuanKlaim`, kosongkan semua tabel klaim
+(termasuk `sertifikat_ref`) lalu muat ulang seed → `{ klaimDihapus, sertifikatRefDihapus, prosesFlowableDihapus }`.
+Offset Kafka tidak diubah: event lama tidak diputar ulang.

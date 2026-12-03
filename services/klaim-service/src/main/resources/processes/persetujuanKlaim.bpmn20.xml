@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Persetujuan berjenjang klaim: pemrakarsa → pemutus (docs/01 §4 UC2, §6.2). Sama polanya dengan
+  persetujuanPenjaminan di originasi.
+  Variabel saat start: levels (List<Map>{level, jabatan, nilaiMin}, dari matriks KLAIM aktif saat proses dimulai),
+  klaimId, nomorKlaim, nilaiKlaim.
+  Satu userTask multi-instance SEQUENTIAL atas `levels`; candidateGroups = jabatan level berjalan.
+  Setiap penyelesaian tugas mengisi `keputusan` (SETUJU/TOLAK); TOLAK di level mana pun menghentikan loop.
+  Status klaim, SK, jurnal, audit ditulis TugasKlaimService di transaksi yang sama – BPMN tidak memanggil kode Java.
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://pgi.co.id/onekafalah">
+
+  <process id="persetujuanKlaim" name="Persetujuan Klaim" isExecutable="true">
+
+    <startEvent id="mulai" name="Klaim lulus validasi"/>
+    <sequenceFlow id="f1" sourceRef="mulai" targetRef="persetujuanLevel"/>
+
+    <userTask id="persetujuanLevel" name="Persetujuan Klaim Level ${level.level} – ${level.jabatan}"
+              flowable:candidateGroups="${level.jabatan}">
+      <multiInstanceLoopCharacteristics isSequential="true"
+                                        flowable:collection="levels" flowable:elementVariable="level">
+        <completionCondition>${keputusan == 'TOLAK'}</completionCondition>
+      </multiInstanceLoopCharacteristics>
+    </userTask>
+    <sequenceFlow id="f2" sourceRef="persetujuanLevel" targetRef="cekKeputusan"/>
+
+    <exclusiveGateway id="cekKeputusan" name="Keputusan?" default="fSetuju"/>
+    <sequenceFlow id="fTolak" sourceRef="cekKeputusan" targetRef="ditolak">
+      <conditionExpression xsi:type="tFormalExpression">${keputusan == 'TOLAK'}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="fSetuju" sourceRef="cekKeputusan" targetRef="disetujui"/>
+
+    <endEvent id="disetujui" name="DISETUJUI"/>
+    <endEvent id="ditolak" name="DITOLAK"/>
+  </process>
+</definitions>

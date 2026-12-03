@@ -21,6 +21,14 @@
 		<springdoc.version>3.2.1</springdoc.version>
 		<!-- Apache KIE Drools 10.x (Apache-2.0); sama dengan originasi-service. -->
 		<drools.version>10.2.0</drools.version>
+		<!-- Flowable 8.0.0 = versi yang sama dengan originasi-service (ws-a/originasi); rilis 8.x satu-satunya di Maven
+		     Central, dibangun di atas Boot 4.0.x; jalan di Boot 4.2.0 (dibuktikan originasi di OpenShift). -->
+		<flowable.version>8.0.0</flowable.version>
+		<!-- JasperReports 7 (LGPL): sama dengan sertifikat-ijk-service (JRXML 7, ekspor PDF dan font terpisah). -->
+		<jasperreports.version>7.1.1</jasperreports.version>
+		<!-- jasperreports-pdf 7.1.x menunjuk fork openpdf 1.3.43.jaspersoft.2 yang tidak ada di Maven Central:
+		     diganti OpenPDF upstream versi yang sama (LGPL/MPL), seperti sertifikat-ijk-service. -->
+		<openpdf.version>1.3.43</openpdf.version>
 	</properties>
 
 	<dependencyManagement>
@@ -78,6 +86,50 @@
 		<dependency>
 			<groupId>org.drools</groupId>
 			<artifactId>drools-mvel</artifactId>
+		</dependency>
+		<!-- Flowable: hanya process engine (persetujuanKlaim), tanpa REST/UI. Setelan di application.yml. -->
+		<dependency>
+			<groupId>org.flowable</groupId>
+			<artifactId>flowable-spring-boot-starter-process</artifactId>
+			<version>${flowable.version}</version>
+		</dependency>
+		<!-- Cache level matriks KLAIM dari originasi (versi dikelola Boot). -->
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
+		</dependency>
+		<!-- PDF SK Klaim: template dikompilasi sekali saat startup (ecj dari jasperreports-jdt, karena image JRE tidak punya
+		     javax.tools), font DejaVu dari font extension agar render sama di pod OpenShift. -->
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports</artifactId>
+			<version>${jasperreports.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-pdf</artifactId>
+			<version>${jasperreports.version}</version>
+			<exclusions>
+				<exclusion>
+					<groupId>com.github.librepdf</groupId>
+					<artifactId>openpdf</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>com.github.librepdf</groupId>
+			<artifactId>openpdf</artifactId>
+			<version>${openpdf.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-fonts</artifactId>
+			<version>${jasperreports.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-jdt</artifactId>
+			<version>${jasperreports.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>
