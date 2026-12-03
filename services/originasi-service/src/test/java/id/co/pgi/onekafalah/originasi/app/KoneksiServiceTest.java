@@ -165,8 +165,9 @@ class KoneksiServiceTest {
 	@Test
 	void approveSetelahTestSuksesMenerapkanDraftDanMenyimpanVersiLama() {
 		KonfigurasiDraft d = draftJamsyar();
-		d.setHasilUji("{\"sukses\":true,\"latencyMs\":12,\"pesan\":\"OK\"}");
 		OffsetDateTime t = OffsetDateTime.now(KonfigurasiServiceTest.CLOCK);
+		d.setHasilUji("{\"sukses\":true,\"latencyMs\":12,\"pesan\":\"OK\",\"diujiPada\":\""
+				+ t.minusMinutes(9) + "\"}");
 
 		ConfigApplier.Hasil hasil = applier.terapkan(d, "approver.konfig", t);
 
@@ -180,6 +181,18 @@ class KoneksiServiceTest {
 		assertThat(riwayat.getValue().getSnapshot()).contains("ods_jpas");
 		assertThat(hasil.kode()).isEqualTo("ODS_SOURCE");
 		assertThat(hasil.sebelumJson()).contains("ods_jpas");
+	}
+
+	@Test
+	void approveDitolak409BilaTestLebihDari10Menit() {
+		KonfigurasiDraft d = draftJamsyar();
+		OffsetDateTime t = OffsetDateTime.now(KonfigurasiServiceTest.CLOCK);
+		d.setHasilUji("{\"sukses\":true,\"latencyMs\":12,\"pesan\":\"OK\",\"diujiPada\":\""
+				+ t.minusMinutes(11) + "\"}");
+		assertThatThrownBy(() -> applier.terapkan(d, "approver.konfig", t))
+			.satisfies(ex -> assertThat(status(ex)).isEqualTo(HttpStatus.CONFLICT))
+			.hasMessageContaining("10 menit");
+		verify(ods, never()).terapkan(any(), any(), any());
 	}
 
 	@Test

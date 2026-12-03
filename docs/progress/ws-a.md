@@ -76,6 +76,9 @@ Implementasi: commit `95a4833`. Langkah ini = verifikasi ulang setelah build/dep
   `fah.jurnal.v2` kini ada di Kafka `onekafalah-dev`.
 - Query ODS ikut menulis integration_log dan memakai `retry` dari registry.
 - Data uji yang tertinggal di dev: permohonan id 13 (CIF-B), draft koneksi id 2–8.
+- **Koreksi susulan** (commit `fix(originasi): A5 …`): services/originasi-service/CLAUDE.md mensyaratkan hasil test
+  ≤ 10 menit saat approve; ini terlewat di A5 dan ditambahkan (lebih tua → 409 "ulangi test"). Diverifikasi ulang
+  lewat Route di langkah A6.
 
 **Perubahan kontrak** (hanya penambahan, ditulis di docs/02 §1): field respons `GET /api/koneksi` dan
 `/api/koneksi/{kode}/aktif` (+`nama`, `timeoutMs`, `retry`), aturan validasi/status/role untuk draft & test koneksi,
