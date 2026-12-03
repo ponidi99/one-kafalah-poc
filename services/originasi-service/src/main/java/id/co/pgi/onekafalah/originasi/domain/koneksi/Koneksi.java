@@ -51,6 +51,18 @@ public class Koneksi {
 	protected Koneksi() {
 	}
 
+	/** Terapkan draft yang disetujui: versi naik satu. Nama dan tipe tidak berubah lewat draft. */
+	public void terapkan(KoneksiAktif baru, String oleh, OffsetDateTime waktu) {
+		url = baru.url();
+		username = baru.username();
+		secretRef = baru.secretRef();
+		timeoutMs = baru.timeoutMs();
+		retry = baru.retry();
+		versi = versi + 1;
+		diubahOleh = oleh;
+		diubahPada = waktu;
+	}
+
 	public String getKode() {
 		return kode;
 	}

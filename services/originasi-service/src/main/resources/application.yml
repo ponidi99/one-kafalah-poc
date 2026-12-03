@@ -77,3 +77,5 @@ logging:
 
 onekafalah:
   sertifikat-ijk-url: ${SERTIFIKAT_IJK_URL:http://localhost:8082}
+  koneksi:
+    secret-refs: ODS_PASSWORD         # env var yang boleh dipakai sebagai secretRef koneksi DATABASE
