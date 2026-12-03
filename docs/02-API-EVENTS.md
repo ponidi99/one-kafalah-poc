@@ -132,6 +132,16 @@ Request klaim:
   "tanggalWanprestasi": "2026-12-03", "outstandingPokok": 240000000, "nilaiDiajukan": 180000000 }
 ```
 
+`GET /api/sertifikat-ref`: tanpa parameter = semua (terbaru dulu); `nomor` (URL-encoded, berisi `/`) dan/atau `nik`
+menyaring. Item: `{ nomor, nik, nama, kodeCabang, asalData, nilaiPenjaminan, coverage, tanggalMulai, tanggalAkhir,
+statusIjk, status, klaimParams, diperbaruiPada }` (`nama` = nama terjamin; `status` `AKTIF`/`KLAIM`). Diisi dari
+`sertifikat.terbit` (idempoten per `eventId`; nomor yang sudah ada tidak ditimpa) + seed `SK/JKT/202411/000101`.
+
+`POST /api/klaim/validasi`: 404 bila sertifikat tidak ada di `sertifikat-ref`, 400 bila body tidak valid
+(`kolektibilitas` 1–5, `hariTunggakan` ≥ 0, `outstandingPokok`/`nilaiDiajukan` > 0). Ambang K03–K05 dari
+`klaimParams` sertifikat; tanggal pengajuan = hari ini (WIB). `checklist` selalu K01–K06 urut kode;
+`nilaiDisetujui` = `nilaiDiajukan` (dibulatkan ke rupiah) bila semua lulus, selain itu `null`.
+
 ## 4. Event Kafka
 Envelope semua event:
 ```json
