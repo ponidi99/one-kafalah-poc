@@ -12,6 +12,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import id.co.pgi.onekafalah.originasi.domain.audit.AuditTrail;
+import id.co.pgi.onekafalah.originasi.domain.matriks.LevelKewenangan;
+import id.co.pgi.onekafalah.originasi.domain.matriks.MatriksKewenanganPolicy;
 import id.co.pgi.onekafalah.originasi.domain.permohonan.AsalData;
 import id.co.pgi.onekafalah.originasi.domain.permohonan.BlacklistShs;
 import id.co.pgi.onekafalah.originasi.domain.permohonan.Kanal;
@@ -29,10 +31,12 @@ import id.co.pgi.onekafalah.originasi.infra.persistence.BlacklistShsRepository;
 import id.co.pgi.onekafalah.originasi.infra.persistence.NomorUrutRepository;
 import id.co.pgi.onekafalah.originasi.infra.persistence.OutboxEventRepository;
 import id.co.pgi.onekafalah.originasi.infra.persistence.PermohonanRepository;
+import id.co.pgi.onekafalah.originasi.infra.persistence.PersetujuanRepository;
 import id.co.pgi.onekafalah.originasi.infra.persistence.PksRepository;
 import id.co.pgi.onekafalah.originasi.infra.rules.PermohonanRulesEngine;
 import id.co.pgi.onekafalah.originasi.infra.security.CurrentUser;
 import id.co.pgi.onekafalah.originasi.infra.security.UserContext;
+import id.co.pgi.onekafalah.originasi.infra.workflow.PersetujuanWorkflow;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -67,7 +71,16 @@ class PermohonanServiceTest {
 	private final NomorUrutRepository nomorUrut = mock();
 	private final AuditTrailRepository auditRepository = mock();
 	private final OutboxEventRepository outboxRepository = mock();
+	private final MatriksService matriksService = mock();
+	private final PersetujuanWorkflow workflow = mock();
+	private final PersetujuanRepository persetujuanRepository = mock();
 	private final TransactionTemplate tx = mock();
+	/** Seed matriks PENJAMINAN (docs/01 §6.2). */
+	static final List<LevelKewenangan> MATRIKS_PENJAMINAN = List.of(
+			new LevelKewenangan(1, "CHECKER_CABANG", BigDecimal.ZERO),
+			new LevelKewenangan(2, "KEPALA_CABANG", BigDecimal.ZERO),
+			new LevelKewenangan(3, "KEPALA_WILAYAH", new BigDecimal("750000000")),
+			new LevelKewenangan(4, "DIREKSI", new BigDecimal("2500000000")));
 	private final Mitra bsn = new Mitra(1L, "BSN", "Bank Syariah Nusantara (dummy)", "BANK_SYARIAH");
 	private PermohonanService service;
 
@@ -92,11 +105,15 @@ class PermohonanServiceTest {
 		when(permohonanRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 		when(auditRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 		when(outboxRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+		when(matriksService.levels(eq("PENJAMINAN"), any()))
+			.thenAnswer(i -> MatriksKewenanganPolicy.levels(MATRIKS_PENJAMINAN, i.getArgument(1)));
+		when(workflow.mulai(any(), anyString(), any(), any())).thenReturn("pi-1");
 		when(tx.execute(any())).thenAnswer(i -> ((TransactionCallback<?>) i.getArgument(0)).doInTransaction(null));
 		service = new PermohonanService(pksService, pksRepository,
 				new PreviewPermohonanService(pksService, ijkClient, mapper), ifgIdClient, RULES, permohonanRepository,
 				blacklistRepository, nomorUrut, new AuditService(auditRepository, CLOCK),
-				new OutboxWriter(outboxRepository, mapper, CLOCK), tx, mapper, CLOCK);
+				new OutboxWriter(outboxRepository, mapper, CLOCK), matriksService, workflow, persetujuanRepository, tx,
+				mapper, CLOCK);
 	}
 
 	@AfterEach
@@ -150,6 +167,22 @@ class PermohonanServiceTest {
 		assertThat(v.status()).isEqualTo(StatusPermohonan.MENUNGGU_PERSETUJUAN);
 		assertThat(v.jenis()).isEqualTo("CBC");
 		verifyNoInteractions(outboxRepository);
+
+		// Nilai penjaminan 900 jt > 750 jt → level 1–3 (checker → kacab → kawil), bukan DIREKSI.
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<List<LevelKewenangan>> levels = ArgumentCaptor.forClass(List.class);
+		verify(workflow).mulai(any(), eq("PRM/JKT/2026/000012"), any(), levels.capture());
+		assertThat(levels.getValue()).extracting(LevelKewenangan::jabatan)
+			.containsExactly("CHECKER_CABANG", "KEPALA_CABANG", "KEPALA_WILAYAH");
+		ArgumentCaptor<Permohonan> simpan = ArgumentCaptor.forClass(Permohonan.class);
+		verify(permohonanRepository, org.mockito.Mockito.atLeastOnce()).save(simpan.capture());
+		assertThat(simpan.getValue().getProcessInstanceId()).isEqualTo("pi-1");
+	}
+
+	@Test
+	void cacTidakMemulaiProsesPersetujuan() {
+		service.submitWeb(input("3273011505850001", "300000000"));
+		verifyNoInteractions(workflow, matriksService);
 	}
 
 	@Test

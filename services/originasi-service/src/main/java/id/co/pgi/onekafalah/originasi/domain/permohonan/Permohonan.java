@@ -146,6 +146,24 @@ public class Permohonan {
 		return p;
 	}
 
+	/** CBC: proses Flowable persetujuanPenjaminan sudah dimulai. */
+	public void mulaiPersetujuan(String processInstanceId, OffsetDateTime waktu) {
+		this.processInstanceId = processInstanceId;
+		this.diperbaruiPada = waktu;
+	}
+
+	/** Hasil akhir persetujuan berjenjang: hanya dari MENUNGGU_PERSETUJUAN ke DISETUJUI atau DITOLAK. */
+	public void putuskan(StatusPermohonan hasil, OffsetDateTime waktu) {
+		if (status != StatusPermohonan.MENUNGGU_PERSETUJUAN) {
+			throw new IllegalStateException("Permohonan " + nomor + " berstatus " + status + ", bukan MENUNGGU_PERSETUJUAN.");
+		}
+		if (hasil != StatusPermohonan.DISETUJUI && hasil != StatusPermohonan.DITOLAK) {
+			throw new IllegalArgumentException("Hasil persetujuan harus DISETUJUI atau DITOLAK: " + hasil);
+		}
+		this.status = hasil;
+		this.diperbaruiPada = waktu;
+	}
+
 	public Long getId() { return id; }
 	public String getNomor() { return nomor; }
 	public Long getPksId() { return pksId; }
