@@ -6,7 +6,11 @@ import id.co.pgi.onekafalah.originasi.infra.web.CorrelationIdFilter;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
-import org.springframework.data.domain.Limit;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,14 +57,21 @@ public class IntegrationLogService {
 
 	@Transactional(readOnly = true)
 	public List<LogView> daftar(String kode, int limit) {
-		List<IntegrationLog> rows = kode == null || kode.isBlank()
-				? repository.findByOrderByIdDesc(Limit.of(limit))
-				: repository.findByKodeKoneksiOrderByIdDesc(kode, Limit.of(limit));
-		return rows.stream()
+		return cari(kode, null, null, 0, limit).getContent();
+	}
+
+	/** Terbaru dulu; filter opsional kode koneksi, sukses, correlation id; halaman mulai 0. */
+	@Transactional(readOnly = true)
+	public Page<LogView> cari(String kode, Boolean sukses, String correlationId, int page, int size) {
+		Map<String, Object> filter = new LinkedHashMap<>();
+		filter.put("kodeKoneksi", kode);
+		filter.put("sukses", sukses);
+		filter.put("correlationId", correlationId);
+		return repository
+			.findAll(Saring.sama(filter), PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")))
 			.map(l -> new LogView(l.getId(), l.getKodeKoneksi(), l.getEndpoint(), l.getMetode(),
 					baca(l.getRequestBody()), baca(l.getResponseBody()), l.getHttpStatus(), l.isSukses(),
-					l.getLatencyMs(), l.getCorrelationId(), l.getWaktu()))
-			.toList();
+					l.getLatencyMs(), l.getCorrelationId(), l.getWaktu()));
 	}
 
 	/** Kolom jsonb: teks yang bukan JSON (mis. halaman error HTML, pesan exception) dibungkus {@code {"teks": ...}}. */

@@ -82,6 +82,12 @@ Response (ringkas):
 | GET | `/api/integration-log?kode=&limit=50` | Log integrasi per percobaan, terbaru dulu: `[{id, kodeKoneksi, endpoint, metode, requestBody, responseBody, httpStatus, sukses, latencyMs, correlationId, waktu}]` |
 | POST | `/api/ifgid/cif` | Uji pembentukan CIF lewat koneksi `IFG_ID` aktif. Body `{ "nik", "nama" }` → `{ cif, sumber, endpoint }`; gagal setelah retry → 502 |
 
+`GET /api/audit` (tambahan A6): filter opsional `entitas`, `entitasId`, `aksi`, `user`; paging `page` (mulai 0, default 0)
+dan `size` (default 50, maks 200); urut terbaru dulu. Respons array `[{id, entitas, entitasId, aksi, user, sebelum, sesudah,
+correlationId, waktu}]`; total baris di header `X-Total-Count`.
+`GET /api/integration-log` (tambahan A6): filter opsional `sukses` (true/false) dan `correlationId`, paging `page` (mulai 0;
+`limit` = ukuran halaman); respons tetap array, total baris di header `X-Total-Count`.
+
 `GET /api/ods/nasabah` (tambahan A5): tanpa `nik` → semua baris, urut NIK; `nik` bukan 16 digit → 400; ODS tak terbaca
 setelah retry → 502. `outstanding` dalam rupiah utuh. Setiap query menulis `integration_log` (`kodeKoneksi` `ODS_SOURCE`,
 `metode` `SQL`).
@@ -175,3 +181,10 @@ Mapping COA (dummy, di `application.yml` masing-masing):
 ## 6. Admin (hanya profil `docker`/`demo`)
 `POST /api/admin/reset-demo` di ketiga service: hapus data transaksi dan process instance Flowable, kembalikan
 konfigurasi ke seed (originasi), lalu terbitkan `config.changed`. Dipakai `scripts/reset-demo.sh`.
+
+Tambahan A6 (originasi): butuh role `ADMIN_KONFIGURASI` (selain itu 403; `scripts/reset-demo.sh` sudah mengirimnya);
+di luar profil `docker`/`demo` → 404. Respons `{ permohonanDihapus, prosesFlowableDihapus, configChanged: ["PKS:1", …] }`.
+Semua tabel originasi dikosongkan lalu diisi ulang dari `V2__seed.sql` (PKS, matriks, Connection Registry = versi 1;
+draft, audit, integration log, outbox, penomoran kosong; satu baris audit `RESET_DEMO`). `config.changed` diterbitkan
+untuk setiap PKS, proses matriks, dan kode koneksi. `permohonan.id` **tidak** diulang dari 1 (sequence dilanjutkan) agar
+tidak bertabrakan dengan data di service lain; nomor `PRM/...` mulai lagi dari `000001`.

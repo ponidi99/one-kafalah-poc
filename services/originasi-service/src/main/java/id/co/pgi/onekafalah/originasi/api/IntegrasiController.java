@@ -9,6 +9,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,11 +34,17 @@ public class IntegrasiController {
 	public record CifRequest(@NotBlank @Pattern(regexp = "\\d{16}") String nik, @NotBlank @Size(max = 120) String nama) {
 	}
 
-	/** Terbaru dulu. */
+	/** Terbaru dulu; {@code limit} = ukuran halaman, total baris di header X-Total-Count. */
 	@GetMapping("/api/integration-log")
-	public List<IntegrationLogService.LogView> integrationLog(@RequestParam(required = false) String kode,
-			@RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {
-		return integrationLogService.daftar(kode, limit);
+	public ResponseEntity<List<IntegrationLogService.LogView>> integrationLog(
+			@RequestParam(required = false) String kode, @RequestParam(required = false) Boolean sukses,
+			@RequestParam(required = false) String correlationId,
+			@RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit,
+			@RequestParam(defaultValue = "0") @Min(0) int page) {
+		Page<IntegrationLogService.LogView> hasil = integrationLogService.cari(kode, sukses, correlationId, page, limit);
+		return ResponseEntity.ok()
+			.header(AuditController.TOTAL, String.valueOf(hasil.getTotalElements()))
+			.body(hasil.getContent());
 	}
 
 	/** Pembentukan CIF lewat koneksi IFG_ID aktif (dipakai juga saat submit permohonan). */

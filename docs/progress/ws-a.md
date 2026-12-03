@@ -83,3 +83,56 @@ Implementasi: commit `95a4833`. Langkah ini = verifikasi ulang setelah build/dep
 **Perubahan kontrak** (hanya penambahan, ditulis di docs/02 §1): field respons `GET /api/koneksi` dan
 `/api/koneksi/{kode}/aktif` (+`nama`, `timeoutMs`, `retry`), aturan validasi/status/role untuk draft & test koneksi,
 perilaku `GET /api/ods/nasabah` tanpa `nik` / nik tidak valid / ODS gagal. Tidak ada field atau endpoint yang diubah.
+
+## A6 – Audit & integration log API, detail permohonan, reset-demo — 3 Des 2026
+
+**Implementasi**
+- `GET /api/audit` (`AuditController` + `AuditQueryService`): filter `entitas`, `entitasId`, `aksi`, `user`; paging
+  `page`/`size`; terbaru dulu; total di header `X-Total-Count`. Field `user` (= kolom `pengguna`) menyamakan tipe
+  `AuditTrail` frontend.
+- `GET /api/integration-log`: tambah filter `sukses`, `correlationId`, dan `page` (`limit` tetap ukuran halaman); respons
+  tetap array sesuai docs/02.
+- Cakupan audit diperiksa: draft/submit/approve/reject untuk PKS, MATRIKS, KONEKSI; `TEST_KONEKSI`; `SUBMIT` permohonan;
+  `PERSETUJUAN_SETUJU`/`PERSETUJUAN_TOLAK` per keputusan; `RESET_DEMO`. Tidak ada aksi yang belum tercatat.
+- `GET /api/permohonan/{id}` sudah memuat `hasilRules`, `riwayatPersetujuan`, `cif`, `cifSumber` (sejak A3/A4) –
+  diverifikasi, tidak diubah.
+- `POST /api/admin/reset-demo` (`AdminController` `@Profile({"docker","demo"})` + `ResetDemoService`, satu transaksi):
+  hapus process instance Flowable (runtime + history), `TRUNCATE … RESTART IDENTITY CASCADE` semua tabel V1, jalankan
+  ulang `V2__seed.sql`, outbox `config.changed` untuk 2 PKS + 2 proses matriks + 3 koneksi, evict cache lokal +
+  bangun ulang pool ODS setelah commit, audit `RESET_DEMO`. Sequence `permohonan.id` dilanjutkan (lihat Keputusan).
+- Unit test baru: `ResetDemoServiceTest` (daftar tabel reset = semua `CREATE TABLE` di `db/migration/V*.sql`, jadi tabel
+  V3+ yang lupa didaftarkan membuat test gagal), `AuditAdminControllerTest` (filter/paging/header, array integration-log,
+  reset 403 tanpa role). Total 96 test lulus.
+
+**Yang diuji** (deploy OK, start 16,2 s, memori pod 367 Mi)
+| Uji | Hasil |
+|---|---|
+| Kondisi kotor: PKS-001 v2 (batas CAC 1,5 M, tarif 1,25%), matriks PENJAMINAN v2 (Kawil ≥ 150 jt), IFG_ID → `/b` (test lalu approve), CBC 1,8 M menunggu | semua `DISETUJUI`; permohonan id 14 `CBC`, `CIF-B-…`, `pksVersi 2` |
+| `GET /api/permohonan/14` | `hasilRules` R01–R06 lulus, `cif`/`cifSumber` IFG-ID-B, `riwayatPersetujuan` [] |
+| `GET /api/audit?entitas=PERMOHONAN&entitasId=14` / `?size=3&page=0` lalu `page=1` / `?entitas=koneksi&aksi=approve` | 1 baris SUBMIT; `X-Total-Count: 68`, id 68,67,66 lalu 65,64,63; filter tidak peka huruf besar; `size=500` → 400 |
+| `GET /api/integration-log?kode=IFG_ID&limit=2` / `?sukses=false` | `X-Total-Count: 21`, terbaru dulu; hanya baris gagal (ods_tidakada) |
+| `POST /api/admin/reset-demo` dengan `MAKER_CABANG` | 403 |
+| `POST /api/admin/reset-demo` dengan `ADMIN_KONFIGURASI` | `{permohonanDihapus:14, prosesFlowableDihapus:1, configChanged:[7 kunci]}` |
+| Isi DB sesudah reset (psql) | `pks_versi` 1v1, 2v1 AKTIF saja; matriks hanya v1; registry IFG_ID `/a` v1, ODS `ods_jpas` v1, FAH `fah.jurnal.v1` v1; draft, permohonan, nomor_urut, ACT_RU/ACT_HI = 0 |
+| Runtime sesudah reset | PKS-001 aktif v1 (batas CAC 500 jt, tarif 1,5%); levels 225 jt = checker+kacab, 900 jt + kawil; `/api/ods/nasabah` = ods_jpas; inbox kosong; audit hanya `RESET_DEMO`; outbox 7 `config.changed` TERKIRIM, terlihat di topic `config.changed` |
+| Kasus B setelah reset | `PRM/JKT/2026/000001`, CBC, `CIF-A-…`, checker → kacab → kawil → DISETUJUI, tagihan terbentuk di sertifikat-ijk |
+
+**Keputusan**
+- Reset = TRUNCATE + jalankan ulang `V2__seed.sql` (bukan menyalin nilai seed di kode) → satu sumber kebenaran seed.
+  Konsekuensi: migrasi V3+ yang menambah data seed harus ikut dijalankan di reset (catatan di `ResetDemoService`).
+- Reset butuh role `ADMIN_KONFIGURASI` (dikirim `scripts/reset-demo.sh`).
+- **`permohonan.id` tidak diulang dari 1.** Uji pertama (dengan RESTART IDENTITY penuh) memperlihatkan Kasus B baru
+  mendapat id 1, padahal sertifikat-ijk masih menyimpan tagihan `permohonanId 1` lama → tagihan baru tidak dibuat
+  (idempoten per permohonanId). Sequence kini dilanjutkan; diverifikasi: permohonan id 2 → tagihan id 11 terbentuk.
+- Audit trail dan integration log ikut dikosongkan (data transaksi demo), diganti satu baris `RESET_DEMO`.
+- Uji ulang aturan 10 menit (fix A5) lewat Route tidak dilakukan (butuh menunggu > 10 menit); dicakup unit test
+  `approveDitolak409BilaTestLebihDari10Menit`. Approve dalam 10 menit tetap berhasil (IFG_ID → `/b` di uji A6).
+
+**Perlu tindak lanjut (di luar WS-A)**
+- `scripts/reset-demo.sh` memanggil klaim → sertifikat-ijk → originasi dengan `curl -f`; klaim-service dan
+  sertifikat-ijk-service **belum** punya `POST /api/admin/reset-demo` (tidak ada di kode branch ini), jadi skrip akan
+  berhenti di langkah pertama. Perlu dibuat oleh WS-B. Reset originasi di dev dipanggil langsung lewat Route.
+- Reset di `onekafalah-dev` menghapus data originasi bersama di dev (permohonan id 1–14 dan draft/audit uji).
+
+**Perubahan kontrak** (penambahan saja, ditulis di docs/02 §1 dan §6): parameter dan field `GET /api/audit`, parameter
+tambahan `GET /api/integration-log` dan header `X-Total-Count`, role/respons/perilaku sequence `reset-demo` originasi.

@@ -4,8 +4,9 @@ import id.co.pgi.onekafalah.originasi.domain.integrasi.IntegrationLog;
 import java.util.List;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface IntegrationLogRepository extends JpaRepository<IntegrationLog, Long> {
+public interface IntegrationLogRepository extends JpaRepository<IntegrationLog, Long>, JpaSpecificationExecutor<IntegrationLog> {
 
 	List<IntegrationLog> findByOrderByIdDesc(Limit limit);
 
