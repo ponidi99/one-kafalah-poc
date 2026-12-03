@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sertifikat Kafalah (A4 portrait) – format JRXML JasperReports 7 (bukan 6.x). Semua nilai berupa String yang sudah
+     diformat di SertifikatPdfRenderer (Rp 1.234.567, tanggal bahasa Indonesia). Font DejaVu dari jasperreports-fonts. -->
+<jasperReport name="sertifikat_kafalah" language="java" pageWidth="595" pageHeight="842" columnWidth="495"
+              leftMargin="50" rightMargin="50" topMargin="40" bottomMargin="40" whenNoDataType="AllSectionsNoDetail">
+	<style name="Dasar" default="true" fontName="DejaVu Sans" fontSize="10.0"/>
+	<style name="Label" style="Dasar" forecolor="#4A4A4A"/>
+	<style name="Nilai" style="Dasar" bold="true"/>
+	<parameter name="NOMOR" class="java.lang.String"/>
+	<parameter name="AKAD" class="java.lang.String"/>
+	<parameter name="MAKFUL_LAHU" class="java.lang.String"/>
+	<parameter name="NOMOR_PKS" class="java.lang.String"/>
+	<parameter name="TERJAMIN" class="java.lang.String"/>
+	<parameter name="NIK_CIF" class="java.lang.String"/>
+	<parameter name="NOMOR_PERMOHONAN" class="java.lang.String"/>
+	<parameter name="PLAFOND" class="java.lang.String"/>
+	<parameter name="NILAI_PENJAMINAN" class="java.lang.String"/>
+	<parameter name="COVERAGE" class="java.lang.String"/>
+	<parameter name="JANGKA_WAKTU" class="java.lang.String"/>
+	<parameter name="PERIODE" class="java.lang.String"/>
+	<parameter name="IJK" class="java.lang.String"/>
+	<parameter name="TANGGAL_TERBIT" class="java.lang.String"/>
+	<parameter name="TEMPAT_TANGGAL" class="java.lang.String"/>
+	<title height="762">
+		<!-- bingkai -->
+		<element kind="rectangle" x="0" y="0" width="495" height="762" backcolor="#FFFFFF">
+			<pen lineWidth="2.0" lineColor="#1F5C3A"/>
+		</element>
+		<element kind="rectangle" x="6" y="6" width="483" height="750" backcolor="#FFFFFF">
+			<pen lineWidth="0.5" lineColor="#1F5C3A"/>
+		</element>
+
+		<element kind="staticText" x="20" y="30" width="455" height="16" style="Dasar" forecolor="#1F5C3A" hTextAlign="Center">
+			<text><![CDATA[ONE KAFALAH – SISTEM PENJAMINAN SYARIAH]]></text>
+		</element>
+		<element kind="staticText" x="20" y="56" width="455" height="34" style="Dasar" fontSize="24.0" bold="true"
+		         forecolor="#1F5C3A" hTextAlign="Center" vTextAlign="Middle">
+			<text><![CDATA[SERTIFIKAT KAFALAH]]></text>
+		</element>
+		<element kind="textField" x="20" y="92" width="455" height="18" style="Dasar" fontSize="12.0" hTextAlign="Center">
+			<expression><![CDATA["Nomor: " + $P{NOMOR}]]></expression>
+		</element>
+		<element kind="line" x="60" y="120" width="375" height="1">
+			<pen lineWidth="1.0" lineColor="#1F5C3A"/>
+		</element>
+
+		<element kind="staticText" x="40" y="134" width="415" height="44" style="Dasar" hTextAlign="Justified">
+			<text><![CDATA[Berdasarkan akad kafalah antara Penjamin (kafiil) dan Penerima Jaminan (makful lahu), Penjamin dengan ini menjamin pemenuhan kewajiban Terjamin (makful 'anhu) dengan rincian sebagai berikut:]]></text>
+		</element>
+
+		<!-- rincian: label (x=40, 165) + nilai (x=210, 245; font mengecil bila tidak muat) -->
+		<element kind="staticText" x="40" y="192" width="165" height="18" style="Label"><text><![CDATA[Akad]]></text></element>
+		<element kind="textField" x="210" y="192" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{AKAD}]]></expression></element>
+
+		<element kind="staticText" x="40" y="214" width="165" height="18" style="Label"><text><![CDATA[Makful Lahu (Mitra)]]></text></element>
+		<element kind="textField" x="210" y="214" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{MAKFUL_LAHU}]]></expression></element>
+
+		<element kind="staticText" x="40" y="236" width="165" height="18" style="Label"><text><![CDATA[Nomor PKS]]></text></element>
+		<element kind="textField" x="210" y="236" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{NOMOR_PKS}]]></expression></element>
+
+		<element kind="staticText" x="40" y="258" width="165" height="18" style="Label"><text><![CDATA[Terjamin (Makful 'Anhu)]]></text></element>
+		<element kind="textField" x="210" y="258" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{TERJAMIN}]]></expression></element>
+
+		<element kind="staticText" x="40" y="280" width="165" height="18" style="Label"><text><![CDATA[NIK / CIF]]></text></element>
+		<element kind="textField" x="210" y="280" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{NIK_CIF}]]></expression></element>
+
+		<element kind="staticText" x="40" y="302" width="165" height="18" style="Label"><text><![CDATA[Nomor Permohonan]]></text></element>
+		<element kind="textField" x="210" y="302" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{NOMOR_PERMOHONAN}]]></expression></element>
+
+		<element kind="staticText" x="40" y="324" width="165" height="18" style="Label"><text><![CDATA[Plafond Pembiayaan]]></text></element>
+		<element kind="textField" x="210" y="324" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{PLAFOND}]]></expression></element>
+
+		<element kind="staticText" x="40" y="346" width="165" height="18" style="Label"><text><![CDATA[Coverage]]></text></element>
+		<element kind="textField" x="210" y="346" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{COVERAGE}]]></expression></element>
+
+		<element kind="staticText" x="40" y="368" width="165" height="18" style="Label"><text><![CDATA[Nilai Penjaminan]]></text></element>
+		<element kind="textField" x="210" y="368" width="245" height="18" style="Nilai" fontSize="12.0" forecolor="#1F5C3A" textAdjust="ScaleFont"><expression><![CDATA[$P{NILAI_PENJAMINAN}]]></expression></element>
+
+		<element kind="staticText" x="40" y="390" width="165" height="18" style="Label"><text><![CDATA[Jangka Waktu]]></text></element>
+		<element kind="textField" x="210" y="390" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{JANGKA_WAKTU}]]></expression></element>
+
+		<element kind="staticText" x="40" y="412" width="165" height="18" style="Label"><text><![CDATA[Periode]]></text></element>
+		<element kind="textField" x="210" y="412" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{PERIODE}]]></expression></element>
+
+		<element kind="staticText" x="40" y="434" width="165" height="18" style="Label"><text><![CDATA[Imbal Jasa Kafalah (IJK)]]></text></element>
+		<element kind="textField" x="210" y="434" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{IJK}]]></expression></element>
+
+		<element kind="staticText" x="40" y="456" width="165" height="18" style="Label"><text><![CDATA[Tanggal Terbit]]></text></element>
+		<element kind="textField" x="210" y="456" width="245" height="18" style="Nilai" textAdjust="ScaleFont"><expression><![CDATA[$P{TANGGAL_TERBIT}]]></expression></element>
+		<element kind="staticText" x="40" y="494" width="415" height="58" style="Dasar" hTextAlign="Justified">
+			<text><![CDATA[Sertifikat ini berlaku selama jangka waktu di atas sepanjang Imbal Jasa Kafalah telah dibayar lunas. Pengajuan klaim mengikuti ketentuan Perjanjian Kerja Sama (PKS) versi yang berlaku pada saat permohonan, termasuk batas kolektibilitas, hari tunggakan dan masa daluwarsa klaim.]]></text>
+		</element>
+
+		<!-- pengesahan -->
+		<element kind="textField" x="275" y="580" width="180" height="16" style="Dasar" hTextAlign="Center">
+			<expression><![CDATA[$P{TEMPAT_TANGGAL}]]></expression>
+		</element>
+		<element kind="staticText" x="275" y="598" width="180" height="16" style="Dasar" bold="true" hTextAlign="Center">
+			<text><![CDATA[Penjamin (Kafiil)]]></text>
+		</element>
+		<element kind="staticText" x="275" y="660" width="180" height="16" style="Dasar" italic="true" forecolor="#7A7A7A" hTextAlign="Center">
+			<text><![CDATA[(tanda tangan elektronik)]]></text>
+		</element>
+		<element kind="line" x="295" y="678" width="140" height="1">
+			<pen lineWidth="0.5"/>
+		</element>
+
+		<element kind="staticText" x="20" y="722" width="455" height="16" style="Dasar" fontSize="9.0" italic="true"
+		         forecolor="#B00020" hTextAlign="Center">
+			<text><![CDATA[Dokumen POC – data dummy]]></text>
+		</element>
+	</title>
+</jasperReport>

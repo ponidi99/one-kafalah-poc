@@ -18,8 +18,9 @@ Key design points
   once). Resolve the topic when publishing, not when writing the outbox row: journal rows are written with topic
   `FAH_TOPIC` (`OutboxWriter.TOPIC_FAH`) and the publisher stores the real topic on the row once sent.
 - Outbox writer/publisher are copied from originasi (commit 8c82cbd) on purpose – no shared library.
-- Certificate issuance hook: `app/PenerbitanSertifikat` (called inside the bayar transaction). Until B3 the placeholder
-  `PenerbitanSertifikatBelumTersedia` returns `null`; B3 replaces it.
+- Certificate issuance hook: `app/PenerbitanSertifikat` (called inside the bayar transaction), implemented by
+  `PenerbitanSertifikatService` (idempotent per tagihan; mitra/nomor PKS from `GET ${ORIGINASI_URL}/api/pks/{id}`,
+  failure → issued without mitra name). Certificate numbers contain '/': endpoints take `?nomor=` or numeric id only.
 - PDF: JasperReports 7 `reports/sertifikat_kafalah.jrxml` (JRXML 7 format – see root CLAUDE.md pitfalls), embed DejaVu
   fonts (font extension) so it renders in the OpenShift pod; check the PDF on the Route right after the first deploy.
   Footer text: "Dokumen POC – data dummy".

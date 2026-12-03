@@ -86,9 +86,18 @@ Client IFG ID membaca `url`, `timeoutMs`, `retry` (= jumlah ulang setelah percob
 | POST | `/api/ijk/hitung` | Stateless. Body di bawah |
 | GET | `/api/tagihan-ijk?status=` | Daftar tagihan |
 | POST | `/api/tagihan-ijk/{id}/bayar` | Simulasi IFG Pay → LUNAS → terbitkan sertifikat. Respons `{ tagihanId, status, referensiBayar, nomorSertifikat }`; 404 bila tidak ada, 409 bila sudah `LUNAS` |
-| GET | `/api/sertifikat` / `/api/sertifikat/{nomor}` | Daftar / detail (`nomor` URL-encoded) |
-| GET | `/api/sertifikat/{nomor}/pdf` | PDF Sertifikat Kafalah |
+| GET | `/api/sertifikat?nik=` | Daftar (terbaru dulu; `nik` opsional). Item = objek detail |
+| GET | `/api/sertifikat/detail?nomor=` / `/api/sertifikat/{id}` | Detail lewat nomor (query) atau `id` numerik; 404 bila tidak ada |
+| GET | `/api/sertifikat/pdf?nomor=` / `/api/sertifikat/{id}/pdf` | PDF Sertifikat Kafalah (`application/pdf`, `inline`), dirender saat diminta |
 | GET | `/api/outbox` | Event yang sudah dipublikasikan (untuk layar monitor) |
+
+Nomor sertifikat berisi `/` (mis. `SK/JKT/202612/000001`) sehingga **tidak pernah** dilewatkan sebagai segmen path:
+Tomcat menolak `%2F` (400) dan nginx men-decode-nya. Pakai `?nomor=` (URL-encoded) atau `id`.
+Detail sertifikat: `{ id, nomor, permohonanId, nomorPermohonan, pksId, pksVersi, nomorPks, namaMitra, kodeCabang,
+asalData, nik, nama, cif, plafond, coverage, nilaiPenjaminan, tenorBulan, tanggalMulai, tanggalAkhir, ijk, statusIjk,
+status, klaimParams, diterbitkanPada }` (`nama` = nama terjamin, `namaMitra` = makful lahu).
+Nomor terbit dari `formatNomorSertifikat` PKS (token `{CABANG} {YYYY} {MM} {SEQn}`); urutan per prefix hasil resolve
+(mis. `SK/JKT/202612/`) di tabel `nomor_urut`.
 
 `/api/ijk/hitung` request/response:
 ```json
