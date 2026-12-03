@@ -33,3 +33,4 @@ Screens and flow: `docs/05-DEMO-SCRIPT.md` (that is the acceptance test). API: `
   orange "MOCK: …" tag. Mocked groups keep their own in-memory data (e.g. mock permohonan reads mock PKS params, lost on
   reload). Before code freeze / `promote-demo.sh` the frontend must be built with `VITE_USE_MOCK=false` (no tag).
 - Keep the demo path fast: preview IJK debounce 400 ms, refetch inbox every 5 s.
+- UI/UX dan warna: ikuti docs/07-UI-UX.md (palet IFG, pola komponen, prioritas P1–P3).
