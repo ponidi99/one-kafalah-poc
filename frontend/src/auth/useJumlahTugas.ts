@@ -24,7 +24,7 @@ export function useJumlahTugas(aktif = true): Record<string, number | undefined>
       enabled: aktif,
       retry: false,
       staleTime: 5000,
-      refetchInterval: 10_000,
+      refetchInterval: 5000, // docs/07 §5: badge refetch tiap 5 s
     })),
   });
   const out: Record<string, number | undefined> = {};

@@ -4,6 +4,7 @@ import {
   SettingOutlined, SwapOutlined, UnorderedListOutlined,
 } from '@ant-design/icons';
 import { Dropdown, Layout, Menu, Tag, Tooltip, type MenuProps } from 'antd';
+import { ROLE_APPROVER_PENJAMINAN, useTugas } from '../api/penjaminan';
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
@@ -57,8 +58,28 @@ export default function AppLayout() {
   const nav = useNavigate();
   const { pathname } = useLocation();
   const mitra = hasRole('MITRA');
-  const items = mitra ? MENU_MITRA : MENU_INTERNAL;
   const aktif = cariUser(session?.user);
+  // Badge merah jumlah tugas di "Inbox Persetujuan" (docs/07 §3); error / endpoint belum ada = tanpa badge.
+  const roleApprover = session?.roles.find((r) => ROLE_APPROVER_PENJAMINAN.includes(r));
+  const jumlahInbox = useTugas(roleApprover).data?.length;
+  const items = useMemo<Item[]>(
+    () =>
+      mitra
+        ? MENU_MITRA
+        : MENU_INTERNAL.map((it) =>
+            it?.key === '/persetujuan' && jumlahInbox
+              ? {
+                  ...it,
+                  label: (
+                    <span className="okp-menu-badge">
+                      Inbox Persetujuan <TugasBadge n={jumlahInbox} />
+                    </span>
+                  ),
+                }
+              : it,
+          ) as Item[],
+    [mitra, jumlahInbox],
+  );
   const [gantiTerbuka, setGantiTerbuka] = useState(false);
   const tugas = useJumlahTugas(gantiTerbuka);
 
@@ -69,12 +90,14 @@ export default function AppLayout() {
 
   // "Ganti pengguna" per alur: badge langkah/tugas, centang pengguna aktif, tautan ke halaman masuk.
   const gantiItems: MenuProps['items'] = [
+    { key: '__judul', disabled: true, label: <div className="okp-switch-judul">Ganti pengguna</div>, style: { cursor: 'default' } },
     ...KELOMPOK.map((k) => ({
       type: 'group' as const,
       key: `g-${k}`,
       label: k,
       children: DUMMY_USERS.filter((u) => u.kelompok === k).map((u) => ({
         key: u.user,
+        className: u.user === session?.user ? 'okp-switch-aktif' : undefined,
         label: (
           <div className="okp-switch-item">
             <PeranAvatar role={u.role} inisial={u.inisial} size={28} />
@@ -84,17 +107,21 @@ export default function AppLayout() {
             </div>
             {u.langkah && <LangkahBadge n={u.langkah} />}
             <TugasBadge n={tugas[u.user]} />
-            <CheckOutlined style={{ color: WARNA.merah, visibility: u.user === session?.user ? 'visible' : 'hidden' }} />
+            <CheckOutlined
+              aria-label={u.user === session?.user ? 'Pengguna aktif' : undefined}
+              style={{ color: WARNA.merah, visibility: u.user === session?.user ? 'visible' : 'hidden' }}
+            />
           </div>
         ),
       })),
     })),
     { type: 'divider' as const },
-    { key: '__login', icon: <LoginOutlined />, label: 'Kembali ke halaman masuk' },
+    { key: '__login', icon: <LoginOutlined />, className: 'okp-switch-kembali', label: 'Kembali ke halaman masuk' },
   ];
 
   const gantiKe = (key: string) => {
     setGantiTerbuka(false);
+    if (key === '__judul') return;
     if (key === '__login') {
       logout();
       nav('/login', { replace: true });
@@ -125,13 +152,14 @@ export default function AppLayout() {
           open={gantiTerbuka}
           onOpenChange={setGantiTerbuka}
           placement="bottomRight"
+          classNames={{ root: 'okp-switch-dropdown' }}
           menu={{ items: gantiItems, onClick: (e) => gantiKe(e.key), style: { maxHeight: '75vh', overflowY: 'auto' } }}
         >
           <button type="button" className="okp-chip-user" aria-label="Ganti pengguna">
-            <PeranAvatar role={aktif?.role ?? session?.roles[0] ?? ''} inisial={aktif?.inisial ?? '?'} size={32} />
+            <PeranAvatar role={aktif?.role ?? session?.roles[0] ?? ''} inisial={aktif?.inisial ?? '?'} size={38} />
             <span style={{ display: 'grid', textAlign: 'left' }}>
               <span className="okp-chip-user__nama">{aktif?.jabatan ?? session?.user}</span>
-              <span className="okp-chip-user__sub">{session?.user} · Ganti pengguna</span>
+              <span className="okp-chip-user__sub">{session?.user}</span>
             </span>
             <DownOutlined style={{ fontSize: 11, color: WARNA.teksSekunder }} />
           </button>

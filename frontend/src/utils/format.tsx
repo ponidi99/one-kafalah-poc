@@ -1,4 +1,4 @@
-import { CloseCircleOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined, MinusCircleOutlined } from '@ant-design/icons';
 import { Tag } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import { NADA, type Nada } from '../theme';
@@ -34,7 +34,15 @@ export function formatWaktu(v: string | null | undefined): string {
   return v ? dayjs(v).format('DD MMM YYYY HH:mm:ss') : '-';
 }
 
-// Warna status semantik (frontend/CLAUDE.md) – DITOLAK memakai marun + ikon agar tidak tertukar dengan merah merek.
+const IKON_NADA: Partial<Record<Nada, ReactNode>> = {
+  sukses: <CheckCircleOutlined />,
+  info: <ClockCircleOutlined />,
+  peringatan: <ExclamationCircleOutlined />,
+  gagal: <CloseCircleOutlined />,
+  netral: <MinusCircleOutlined />,
+};
+
+// Warna status semantik (frontend/CLAUDE.md, docs/07) – selalu warna + ikon + label; DITOLAK marun, bukan merah merek.
 const NADA_STATUS: Record<string, Nada> = {
   DISETUJUI: 'sukses',
   LUNAS: 'sukses',
@@ -68,7 +76,7 @@ export function StatusTag({ status }: { status?: string | null }) {
   if (!status) return <>-</>;
   const nada = NADA_STATUS[status] ?? 'netral';
   return (
-    <NadaTag nada={nada} icon={nada === 'gagal' ? <CloseCircleOutlined /> : undefined}>
+    <NadaTag nada={nada} icon={IKON_NADA[nada]}>
       {status.replaceAll('_', ' ')}
     </NadaTag>
   );

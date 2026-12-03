@@ -1,12 +1,20 @@
-/* Gaya merek IFG yang tidak bisa lewat token AntD (pola panel login, kartu pengguna, focus ring). */
+/* Gaya merek IFG yang tidak bisa lewat token AntD (docs/07-UI-UX.md): panel login, kartu pengguna, header, focus ring. */
 body {
   margin: 0;
   background: #f6f7f9;
   color: #1f2328;
 }
 
+/* Angka uang dan tabel rata (docs/07 §2). */
+.ant-table,
+.ant-statistic-content,
+.ant-descriptions-item-content {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus ring gelap: tetap terlihat di atas border/latar merah. */
 :focus-visible {
-  outline: 3px solid #e30427;
+  outline: 3px solid #1f2328;
   outline-offset: 2px;
 }
 
@@ -20,8 +28,7 @@ body {
 .okp-poc {
   display: inline-flex;
   align-items: center;
-  padding: 1px 10px;
-  border: 1px solid #f4b3be;
+  padding: 2px 10px;
   border-radius: 999px;
   background: #fde7ea;
   color: #b8001f;
@@ -31,90 +38,94 @@ body {
   white-space: nowrap;
 }
 .okp-poc--putih {
+  align-self: flex-start;
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.75);
   color: #fff;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .okp-chip {
   display: inline-flex;
   align-items: center;
-  padding: 0 8px;
+  padding: 2px 8px;
   border: 1px solid transparent;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
   white-space: nowrap;
 }
 .okp-chip--abu {
+  border-radius: 6px;
   background: #eef0f2;
   color: #3b424a;
-  border-color: #e3e5e8;
 }
 .okp-chip--merah {
   background: #e30427;
   color: #fff;
+  font-weight: 700;
 }
 
 /* ------------------------------------------------------------------ Halaman masuk */
 .okp-login {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: minmax(400px, 40%) 1fr;
+  grid-template-columns: minmax(360px, 38%) 1fr;
   background: #f6f7f9;
 }
 
 .okp-login__brand {
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: 40px 48px 28px;
+  gap: 36px;
+  padding: 48px clamp(32px, 3.5vw, 56px) 36px;
   color: #fff;
   background-color: #e30427;
-  background-image: repeating-linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.07) 0,
-    rgba(255, 255, 255, 0.07) 1px,
-    transparent 1px,
-    transparent 22px
-  );
-}
-.okp-login__brand * {
-  color: #fff;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(120, 0, 20, 0.16) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(-45deg, rgba(120, 0, 20, 0.16) 0 1px, transparent 1px 28px);
 }
 .okp-login__logo-card {
   align-self: flex-start;
-  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 220px;
+  min-height: 96px;
+  box-sizing: border-box;
+  padding: 14px 24px;
   border-radius: 14px;
   background: #fff;
-  box-shadow: 0 8px 24px rgba(80, 0, 12, 0.18);
+  box-shadow: 0 6px 18px rgba(90, 0, 15, 0.22);
 }
-.okp-login__logo-card,
-.okp-login__logo-card * {
-  color: #b8001f;
+.okp-login__hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 .okp-login__judul {
-  margin: 12px 0 4px;
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1.1;
+  margin: 0;
+  color: #fff;
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1.05;
   letter-spacing: -0.01em;
 }
 .okp-login__sub {
   margin: 0;
-  font-size: 18px;
-  opacity: 0.95;
+  color: #fff;
+  font-size: 20px;
 }
 .okp-login__poin {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 14px;
-  font-size: 15px;
-  line-height: 1.45;
+  gap: 18px;
+  font-size: 16px;
+  line-height: 1.4;
 }
 .okp-login__poin li {
   display: flex;
@@ -123,61 +134,116 @@ body {
 }
 .okp-login__poin .anticon {
   margin-top: 3px;
-  font-size: 16px;
+  font-size: 18px;
+}
+.okp-login__kaki {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 .okp-login__pgi {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: auto;
   font-size: 13px;
 }
 .okp-login__pgi-chip {
   display: inline-flex;
   align-items: center;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 8px;
   background: #fff;
 }
-.okp-login__pgi-chip * {
-  color: #b8001f;
-}
 .okp-login__footer {
-  padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.35);
+  margin: 0;
   font-size: 12px;
-  opacity: 0.9;
 }
 
 .okp-login__panel {
   display: flex;
   justify-content: center;
-  padding: 48px 56px;
-  overflow-y: auto;
+  padding: 48px clamp(28px, 3.5vw, 64px);
 }
 .okp-login__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
   width: 100%;
-  max-width: 780px;
+  max-width: 980px;
+}
+.okp-login__kepala {
+  align-self: stretch;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.okp-login__h2 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.okp-login__catatan {
+  margin: 0;
+  font-size: 12px;
+  color: #5a6169;
+}
+
+.okp-info {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid #e3e5e8;
+  border-radius: 999px;
+  background: #fff;
+  color: #5a6169;
+  font-size: 20px;
+  cursor: help;
+}
+.okp-info:focus-visible {
+  outline: 3px solid #1f2328;
+  outline-offset: 2px;
+}
+
+.okp-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+.okp-seg__jumlah {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(31, 35, 40, 0.07);
+  color: #5a6169;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
 }
 
 .okp-urutan {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
-  margin: 18px 0 4px;
+  gap: 8px 12px;
   color: #5a6169;
   font-size: 13px;
 }
 .okp-urutan__label {
-  flex-basis: 100%;
+  font-weight: 600;
+  color: #1f2328;
 }
 .okp-urutan__langkah {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #1f2328;
-  font-weight: 600;
 }
 .okp-urutan__no {
   display: inline-grid;
@@ -190,12 +256,16 @@ body {
   font-size: 12px;
   font-weight: 700;
 }
+.okp-urutan__panah {
+  margin-left: 4px;
+  color: #a0a6ad;
+}
 
 .okp-users {
+  align-self: stretch;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 12px;
-  margin-top: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
 }
 
 .okp-user {
@@ -203,57 +273,59 @@ body {
   box-sizing: border-box;
   display: flex;
   gap: 14px;
-  align-items: flex-start;
-  width: 100%;
-  padding: 16px;
-  border: 1px solid #e3e5e8;
-  border-radius: 10px;
+  align-items: center;
+  min-height: 104px;
+  padding: 16px 18px;
+  border: 1.5px solid #e3e5e8;
+  border-radius: 14px;
   background: #fff;
+  color: #1f2328;
   cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .okp-user:hover {
   border-color: #e30427;
-  box-shadow: 0 4px 14px rgba(227, 4, 39, 0.1);
+  box-shadow: 0 8px 22px rgba(150, 0, 25, 0.12);
+  transform: translateY(-1px);
 }
 .okp-user:focus-visible {
-  border-color: #e30427;
-  outline: 3px solid #e30427;
+  outline: 3px solid #1f2328;
   outline-offset: 2px;
 }
 .okp-user__isi {
-  min-width: 0;
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.okp-user__judul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 .okp-user__jabatan {
-  font-size: 15px;
-  font-weight: 700;
-  color: #1f2328;
+  font-size: 16px;
+  font-weight: 600;
   line-height: 1.3;
 }
 .okp-user__username {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
+  font-size: 12px;
   color: #5a6169;
 }
 .okp-user__ket {
-  margin-top: 6px;
   font-size: 13px;
   color: #5a6169;
   line-height: 1.4;
 }
 .okp-user__badges {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 6px;
-  margin-top: 10px;
-}
-.okp-user__panah {
-  align-self: center;
-  color: #9aa1a9;
-}
-.okp-user:hover .okp-user__panah {
-  color: #e30427;
 }
 
 @media (max-width: 1100px) {
@@ -269,14 +341,14 @@ body {
 .okp-header {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   border-bottom: 1px solid #e3e5e8;
   position: sticky;
   top: 0;
   z-index: 10;
 }
 .okp-header__produk {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1f2328;
   white-space: nowrap;
@@ -293,36 +365,63 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
-  padding: 0 12px 0 6px;
-  border: 1px solid #e3e5e8;
+  min-height: 48px;
+  padding: 4px 14px 4px 4px;
+  border: 1.5px solid #e3e5e8;
   border-radius: 999px;
   background: #fff;
   cursor: pointer;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 .okp-chip-user:hover {
   border-color: #e30427;
 }
+.okp-chip-user:focus-visible {
+  outline: 3px solid #1f2328;
+  outline-offset: 2px;
+}
 .okp-chip-user__nama {
   font-weight: 600;
   color: #1f2328;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .okp-chip-user__sub {
   font-size: 12px;
   color: #5a6169;
 }
 
+.okp-switch-judul {
+  padding: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5a6169;
+}
 .okp-switch-item {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 340px;
-  padding: 2px 0;
+  min-height: 36px;
 }
 .okp-switch-item__isi {
   flex: 1;
   min-width: 0;
   line-height: 1.25;
+}
+.okp-switch-dropdown .ant-dropdown-menu-item.okp-switch-aktif {
+  background: #fde7ea;
+}
+.okp-switch-dropdown .okp-switch-kembali {
+  color: #b8001f;
+  font-weight: 600;
+}
+
+/* Badge tugas di menu samping. */
+.okp-menu-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }

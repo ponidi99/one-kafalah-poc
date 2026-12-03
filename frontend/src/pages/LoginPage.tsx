@@ -1,22 +1,18 @@
-import { ApiOutlined, ArrowRightOutlined, CheckCircleOutlined, InfoCircleOutlined, NodeIndexOutlined, SettingOutlined } from '@ant-design/icons';
+import { CheckOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { Segmented, Tooltip, Typography } from 'antd';
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { useJumlahTugas } from '../auth/useJumlahTugas';
 import { bacaTerakhir, cariUser, DUMMY_USERS, halamanAwal, KELOMPOK, type DummyUser, type Kelompok } from '../auth/users';
 import { IfgLogo, LangkahBadge, PeranAvatar, PgiLogo, PocBadge, TerakhirTag, TugasBadge } from '../brand/Brand';
 
+// Halaman masuk sesuai mockup docs/07 §3 (panel merah + kartu pengguna sekali klik + urutan login bernomor).
 const POIN = [
-  { icon: <SettingOutlined />, teks: 'Konfigurasi produk dan PKS tanpa ubah kode' },
-  { icon: <NodeIndexOutlined />, teks: 'Persetujuan berjenjang sesuai matriks kewenangan' },
-  { icon: <ApiOutlined />, teks: 'Koneksi integrasi dapat dialihkan saat runtime' },
+  'Konfigurasi produk dan PKS tanpa ubah kode',
+  'Persetujuan berjenjang sesuai matriks kewenangan',
+  'Koneksi integrasi dapat dialihkan saat runtime',
 ];
-
-const ALUR: Partial<Record<Kelompok, string>> = {
-  Penjaminan: 'Urutan masuk untuk alur persetujuan penjaminan',
-  Klaim: 'Urutan masuk untuk alur keputusan klaim',
-};
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -41,73 +37,79 @@ export default function LoginPage() {
         <div className="okp-login__logo-card">
           <IfgLogo height={64} />
         </div>
-        <div>
+        <div className="okp-login__hero">
           <PocBadge putih />
           <h1 className="okp-login__judul">One Kafalah</h1>
           <p className="okp-login__sub">Sistem Aplikasi Penjaminan Syariah</p>
         </div>
         <ul className="okp-login__poin">
           {POIN.map((p) => (
-            <li key={p.teks}>
-              {p.icon}
-              <span>{p.teks}</span>
+            <li key={p}>
+              <CheckOutlined aria-hidden />
+              <span>{p}</span>
             </li>
           ))}
         </ul>
-        <div className="okp-login__pgi">
-          <span>Dikembangkan oleh</span>
-          <span className="okp-login__pgi-chip">
-            <PgiLogo height={26} />
-          </span>
+        <div className="okp-login__kaki">
+          <div className="okp-login__pgi">
+            <span>Dikembangkan oleh</span>
+            <span className="okp-login__pgi-chip">
+              <PgiLogo height={24} />
+            </span>
+          </div>
+          <p className="okp-login__footer">Prototipe untuk evaluasi – bukan sistem resmi IFG</p>
         </div>
-        <div className="okp-login__footer">Prototipe untuk evaluasi – bukan sistem resmi IFG</div>
       </aside>
 
       <main className="okp-login__panel">
         <div className="okp-login__inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Typography.Title level={2} style={{ margin: 0 }}>Masuk sebagai</Typography.Title>
+          <div className="okp-login__kepala">
+            <div>
+              <h2 className="okp-login__h2">Masuk sebagai</h2>
+              <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 15 }}>
+                Pilih peran untuk menjalankan alur demo. Satu klik langsung masuk.
+              </Typography.Paragraph>
+            </div>
             <Tooltip
+              placement="left"
               title={
                 <>
-                  Mode POC tanpa SSO. Pengguna dan peran dikirim ke layanan lewat header <code>X-User</code> dan{' '}
+                  Mode POC tanpa SSO: pengguna dan peran dikirim ke layanan lewat header <code>X-User</code> dan{' '}
                   <code>X-Roles</code>.
                 </>
               }
             >
-              <InfoCircleOutlined aria-label="Mode POC tanpa SSO" tabIndex={0} style={{ fontSize: 18, color: '#5A6169', cursor: 'help' }} />
+              <button type="button" className="okp-info" aria-label="Info mode POC tanpa SSO">
+                <InfoCircleOutlined aria-hidden />
+              </button>
             </Tooltip>
           </div>
-          <Typography.Paragraph type="secondary" style={{ margin: '4px 0 20px', fontSize: 15 }}>
-            Pilih pengguna dummy – klik kartu untuk langsung masuk.
-          </Typography.Paragraph>
 
           <Segmented<Kelompok>
             size="large"
-            block
             value={kelompok}
             onChange={setKelompok}
+            aria-label="Kelompok peran"
             options={KELOMPOK.map((k) => ({
               value: k,
               label: (
-                <span>
-                  {k} <Typography.Text type="secondary">({DUMMY_USERS.filter((u) => u.kelompok === k).length})</Typography.Text>
+                <span className="okp-seg">
+                  {k}
+                  <span className="okp-seg__jumlah">{DUMMY_USERS.filter((u) => u.kelompok === k).length}</span>
                 </span>
               ),
             }))}
           />
 
           {urutan.length > 0 && (
-            <div className="okp-urutan" aria-label={ALUR[kelompok]}>
-              <span className="okp-urutan__label">{ALUR[kelompok]}:</span>
+            <div className="okp-urutan">
+              <span className="okp-urutan__label">Urutan login saat demo</span>
               {urutan.map((u, i) => (
-                <Fragment key={u.user}>
-                  {i > 0 && <ArrowRightOutlined aria-hidden />}
-                  <span className="okp-urutan__langkah">
-                    <span className="okp-urutan__no">{u.langkah}</span>
-                    {u.singkat}
-                  </span>
-                </Fragment>
+                <span key={u.user} className="okp-urutan__langkah">
+                  <span className="okp-urutan__no">{u.langkah}</span>
+                  {u.singkat}
+                  {i < urutan.length - 1 && <span className="okp-urutan__panah" aria-hidden>→</span>}
+                </span>
               ))}
             </div>
           )}
@@ -119,29 +121,26 @@ export default function LoginPage() {
                 type="button"
                 className="okp-user"
                 onClick={() => masuk(u)}
-                aria-label={`Masuk sebagai ${u.jabatan} (${u.user})`}
+                aria-label={`Masuk sebagai ${u.jabatan} (${u.user})${tugas[u.user] ? `, ${tugas[u.user]} tugas` : ''}`}
               >
-                <PeranAvatar role={u.role} inisial={u.inisial} size={44} />
-                <div className="okp-user__isi">
-                  <div className="okp-user__jabatan">{u.jabatan}</div>
-                  <div className="okp-user__username">{u.user}</div>
-                  <div className="okp-user__ket">{u.keterangan}</div>
-                  {(u.langkah || tugas[u.user] || u.user === terakhir) && (
-                    <div className="okp-user__badges">
-                      {u.langkah && <LangkahBadge n={u.langkah} />}
-                      <TugasBadge n={tugas[u.user]} />
-                      {u.user === terakhir && <TerakhirTag />}
-                    </div>
-                  )}
-                </div>
-                <ArrowRightOutlined className="okp-user__panah" aria-hidden />
+                <PeranAvatar role={u.role} inisial={u.inisial} size={48} />
+                <span className="okp-user__isi">
+                  <span className="okp-user__judul">
+                    <span className="okp-user__jabatan">{u.jabatan}</span>
+                    {u.user === terakhir && <TerakhirTag />}
+                  </span>
+                  <span className="okp-user__username">{u.user}</span>
+                  <span className="okp-user__ket">{u.keterangan}</span>
+                </span>
+                <span className="okp-user__badges">
+                  {u.langkah && <LangkahBadge n={u.langkah} />}
+                  <TugasBadge n={tugas[u.user]} />
+                </span>
               </button>
             ))}
           </div>
 
-          <Typography.Paragraph type="secondary" style={{ marginTop: 24, fontSize: 13 }}>
-            <CheckCircleOutlined /> Semua data adalah data dummy untuk demonstrasi.
-          </Typography.Paragraph>
+          <p className="okp-login__catatan">Semua pengguna dan data adalah dummy fiktif. Badge tugas diambil dari inbox tiap peran.</p>
         </div>
       </main>
     </div>

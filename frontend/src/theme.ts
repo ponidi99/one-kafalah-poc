@@ -54,8 +54,9 @@ export const antdTheme: ThemeConfig = {
     colorErrorBg: NADA.gagal.bg,
     colorErrorBorder: NADA.gagal.border,
     borderRadius: 10,
-    fontFamily:
-      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif",
+    // docs/07 §2: Inter bila terpasang, selain itu font sistem (tanpa unduh font dari CDN).
+    fontFamily: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+    borderRadiusLG: 14, // kartu
   },
   components: {
     Layout: { headerBg: WARNA.putih, siderBg: WARNA.putih, bodyBg: WARNA.latar, lightSiderBg: WARNA.putih,
@@ -65,6 +66,7 @@ export const antdTheme: ThemeConfig = {
     Tabs: { itemSelectedColor: WARNA.merahTua, inkBarColor: WARNA.merah, itemHoverColor: WARNA.merah, itemActiveColor: WARNA.merahTua },
     Table: { rowSelectedBg: WARNA.tint, rowSelectedHoverBg: WARNA.tintHover, headerBg: WARNA.latar },
     Button: { primaryShadow: 'none' },
+    Segmented: { itemSelectedColor: WARNA.merahTua, trackBg: '#ECEEF1', trackPadding: 6 },
   },
 };
 
