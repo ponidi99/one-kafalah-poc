@@ -1,0 +1,542 @@
+/* Gaya merek IFG yang tidak bisa lewat token AntD (docs/07-UI-UX.md): panel login, kartu pengguna, header, focus ring. */
+body {
+  margin: 0;
+  background: #f6f7f9;
+  color: #1f2328;
+}
+
+/* Angka uang dan tabel rata (docs/07 §2). */
+.ant-table,
+.ant-statistic-content,
+.ant-descriptions-item-content {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus ring gelap: tetap terlihat di atas border/latar merah. */
+:focus-visible {
+  outline: 3px solid #1f2328;
+  outline-offset: 2px;
+}
+
+.okp-logo-teks {
+  font-weight: 700;
+  color: #b8001f;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.okp-poc {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fde7ea;
+  color: #b8001f;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.okp-poc--putih {
+  align-self: flex-start;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  color: #fff;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.okp-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.okp-chip--abu {
+  border-radius: 6px;
+  background: #eef0f2;
+  color: #3b424a;
+}
+.okp-chip--merah {
+  background: #e30427;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ Halaman masuk */
+.okp-login {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(360px, 38%) 1fr;
+  background: #f6f7f9;
+}
+
+.okp-login__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding: 48px clamp(32px, 3.5vw, 56px) 36px;
+  color: #fff;
+  background-color: #e30427;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(120, 0, 20, 0.16) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(-45deg, rgba(120, 0, 20, 0.16) 0 1px, transparent 1px 28px);
+}
+.okp-login__logo-card {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 220px;
+  min-height: 96px;
+  box-sizing: border-box;
+  padding: 14px 24px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(90, 0, 15, 0.22);
+}
+.okp-login__hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.okp-login__judul {
+  margin: 0;
+  color: #fff;
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.okp-login__sub {
+  margin: 0;
+  color: #fff;
+  font-size: 20px;
+}
+.okp-login__poin {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 18px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.okp-login__poin li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.okp-login__poin .anticon {
+  margin-top: 3px;
+  font-size: 18px;
+}
+.okp-login__kaki {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.okp-login__pgi {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.okp-login__pgi-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: #fff;
+}
+.okp-login__footer {
+  margin: 0;
+  font-size: 12px;
+}
+
+.okp-login__panel {
+  display: flex;
+  justify-content: center;
+  padding: 48px clamp(28px, 3.5vw, 64px);
+}
+.okp-login__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  width: 100%;
+  max-width: 980px;
+}
+.okp-login__kepala {
+  align-self: stretch;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.okp-login__h2 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.okp-login__catatan {
+  margin: 0;
+  font-size: 12px;
+  color: #5a6169;
+}
+
+.okp-info {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid #e3e5e8;
+  border-radius: 999px;
+  background: #fff;
+  color: #5a6169;
+  font-size: 20px;
+  cursor: help;
+}
+.okp-info:focus-visible {
+  outline: 3px solid #1f2328;
+  outline-offset: 2px;
+}
+
+.okp-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+.okp-seg__jumlah {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(31, 35, 40, 0.07);
+  color: #5a6169;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.okp-urutan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: #5a6169;
+  font-size: 13px;
+}
+.okp-urutan__label {
+  font-weight: 600;
+  color: #1f2328;
+}
+.okp-urutan__langkah {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.okp-urutan__no {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e30427;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.okp-urutan__panah {
+  margin-left: 4px;
+  color: #a0a6ad;
+}
+
+.okp-users {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.okp-user {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 104px;
+  padding: 16px 18px;
+  border: 1.5px solid #e3e5e8;
+  border-radius: 14px;
+  background: #fff;
+  color: #1f2328;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.okp-user:hover {
+  border-color: #e30427;
+  box-shadow: 0 8px 22px rgba(150, 0, 25, 0.12);
+  transform: translateY(-1px);
+}
+.okp-user:focus-visible {
+  outline: 3px solid #1f2328;
+  outline-offset: 2px;
+}
+.okp-user__isi {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.okp-user__judul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.okp-user__jabatan {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.okp-user__username {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #5a6169;
+}
+.okp-user__ket {
+  font-size: 13px;
+  color: #5a6169;
+  line-height: 1.4;
+}
+.okp-user__badges {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+@media (max-width: 1100px) {
+  .okp-login {
+    grid-template-columns: 1fr;
+  }
+  .okp-login__panel {
+    padding: 32px 24px;
+  }
+}
+
+/* ------------------------------------------------------------------ Header aplikasi */
+.okp-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid #e3e5e8;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.okp-header__produk {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1f2328;
+  white-space: nowrap;
+}
+.okp-header__sep {
+  width: 1px;
+  height: 28px;
+  background: #e3e5e8;
+}
+
+.okp-chip-user {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 4px 14px 4px 4px;
+  border: 1.5px solid #e3e5e8;
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+  line-height: 1.25;
+}
+.okp-chip-user:hover {
+  border-color: #e30427;
+}
+.okp-chip-user:focus-visible {
+  outline: 3px solid #1f2328;
+  outline-offset: 2px;
+}
+.okp-chip-user__nama {
+  font-weight: 600;
+  color: #1f2328;
+  font-size: 14px;
+}
+.okp-chip-user__sub {
+  font-size: 12px;
+  color: #5a6169;
+}
+
+.okp-switch-judul {
+  padding: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5a6169;
+}
+.okp-switch-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 340px;
+  min-height: 36px;
+}
+.okp-switch-item__isi {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.okp-switch-dropdown .ant-dropdown-menu-item.okp-switch-aktif {
+  background: #fde7ea;
+}
+.okp-switch-dropdown .okp-switch-kembali {
+  color: #b8001f;
+  font-weight: 600;
+}
+
+/* Badge tugas di menu samping. */
+.okp-menu-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Area kerja (docs/07 §3): lebar konten maks ±1280 px, judul 26 px semibold, deskripsi satu baris. */
+.okp-konten {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.okp-halaman {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.okp-halaman__kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.okp-halaman__jejak {
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.okp-halaman h2.okp-halaman__judul {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 34px;
+}
+.okp-halaman__deskripsi {
+  margin-top: 2px;
+  color: #5a6169;
+  font-size: 14px;
+}
+.okp-halaman__aksi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Filter chip status di atas tabel (docs/07 §4). */
+.okp-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.okp-filter .ant-tag-checkable {
+  margin: 0;
+  padding: 3px 12px;
+  border: 1px solid #e3e5e8;
+  border-radius: 999px;
+  font-size: 13px;
+  background: #fff;
+}
+.okp-filter .ant-tag-checkable-checked {
+  border-color: #f4b3be;
+  background: #fde7ea;
+  color: #b8001f;
+}
+
+/* Uang paling menonjol (docs/07 §1). */
+.okp-uang-besar {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.okp-baris-klik {
+  cursor: pointer;
+}
+
+/* Kartu preview IJK menempel saat form di-scroll. */
+.okp-sticky {
+  position: sticky;
+  top: 16px;
+}
+.okp-nomor-langkah {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #e30427;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.okp-ringkasan-uang {
+  margin-top: 16px;
+  padding: 16px 8px 4px;
+  border: 1px solid #e3e5e8;
+  border-radius: 10px;
+  background: #f6f7f9;
+}
+
+/* Diff konfigurasi: baris berubah disorot tint merah (docs/07 §4). */
+.okp-diff-berubah > td {
+  background: #fde7ea !important;
+}
+.okp-hasil-uji {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabel lebar menggulir di dalam kotaknya sendiri, tidak melebarkan halaman atau menyempitkan sidebar (docs/07 §6). */
+.ant-layout-content {
+  min-width: 0;
+}
+.ant-layout-sider {
+  flex-shrink: 0;
+}

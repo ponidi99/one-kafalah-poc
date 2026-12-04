@@ -14,7 +14,8 @@ export function newCorrelationId(): string {
 
 http.interceptors.request.use((config) => {
   const s = readSession();
-  if (s) {
+  // Header eksplisit (mis. hitung tugas per pengguna di halaman masuk) tidak ditimpa sesi aktif.
+  if (s && !config.headers.has('X-User')) {
     config.headers.set('X-User', s.user);
     config.headers.set('X-Roles', s.roles.join(','));
   }
@@ -42,9 +43,22 @@ export function pesanError(err: unknown): string {
 const get = <T>(url: string, params?: object) => http.get<T>(url, { params }).then((r) => r.data);
 const post = <T>(url: string, body?: unknown) => http.post<T>(url, body).then((r) => r.data);
 
+/** Unduh berkas (PDF) sebagai Blob – lewat axios agar header X-User/X-Correlation-Id ikut dan MSW bisa memock. */
+const blob = (url: string, params?: object) =>
+  http.get<Blob>(url, { params, responseType: 'blob' }).then((r) => r.data);
+
+/** GET berpaging: array + total dari header X-Total-Count (originasi A6). */
+const halaman = <T>(url: string, params?: object) =>
+  http.get<T[]>(url, { params }).then((r) => ({
+    data: Array.isArray(r.data) ? r.data : [],
+    total: Number(r.headers['x-total-count'] ?? (Array.isArray(r.data) ? r.data.length : 0)),
+  }));
+
 const service = (prefix: string) => ({
   get: <T>(path: string, params?: object) => get<T>(`/${prefix}${path}`, params),
   post: <T>(path: string, body?: unknown) => post<T>(`/${prefix}${path}`, body),
+  blob: (path: string, params?: object) => blob(`/${prefix}${path}`, params),
+  halaman: <T>(path: string, params?: object) => halaman<T>(`/${prefix}${path}`, params),
 });
 
 export const originasi = service('originasi');

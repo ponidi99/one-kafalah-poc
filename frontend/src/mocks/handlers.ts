@@ -3,10 +3,11 @@
 // bisa didemokan sebelum backend siap.
 import { delay, http, HttpResponse, type HttpHandler } from 'msw';
 import type {
-  DraftView, HasilRule, KeputusanTugas, Koneksi, LevelKewenangan, MatriksBaris, Permohonan, PermohonanRequest, PksParams,
+  DraftKoneksiRequest, DraftView, HasilRule, Klaim, KlaimRequest, OutboxEvent, Sertifikat, KeputusanTugas, Koneksi, LevelKewenangan, MatriksBaris, Permohonan, PermohonanRequest, PksParams,
   TipeKonfigurasi,
 } from '../api/types';
 import { addAudit, addOutbox, db, hitungIjk, PARAM_KEYS, paramsAktif, type MockPks } from './data';
+import { pdfSederhana } from './pdf';
 
 const O = '/api/originasi';
 const S = '/api/sertifikat';
@@ -27,6 +28,19 @@ async function bodyOf<T>(request: Request): Promise<T | null> {
   } catch {
     return null;
   }
+}
+
+/** Paging seperti originasi A6: array + header X-Total-Count. */
+function halaman<T>(rows: T[], page: number, size: number) {
+  return HttpResponse.json(rows.slice(page * size, page * size + size), { headers: { 'X-Total-Count': String(rows.length) } });
+}
+
+function catatLog(kode: string, endpoint: string, metode: string, sukses: boolean, latencyMs: number, httpStatus: number | null,
+  requestBody: unknown, responseBody: unknown, request: Request) {
+  db.integrationLog.unshift({
+    id: ++db.seq.log, kodeKoneksi: kode, endpoint, metode, requestBody, responseBody, httpStatus, sukses, latencyMs,
+    correlationId: request.headers.get('X-Correlation-Id'), waktu: nowIso(),
+  });
 }
 
 // ---------------------------------------------------------------- konfigurasi (PKS, matriks, draft generik)
@@ -79,7 +93,7 @@ function terapkanDraft(d: DraftView, user: string) {
   } else {
     const k = db.koneksi.find((x) => x.kode === d.referensi)!;
     const { catatan: _c, ...isi } = d.payload;
-    Object.assign(k, isi, { versi: k.versi + 1, status: 'AKTIF', draftId: undefined, testTerakhir: d.hasilUji });
+    Object.assign(k, isi, { versi: k.versi + 1, status: 'AKTIF', diubahOleh: user, diubahPada: nowIso() });
   }
 }
 
@@ -112,7 +126,7 @@ const konfigurasi: HttpHandler[] = [
     if (asing.length) return problem(400, 'Bad Request', `Kunci params tidak dikenal: ${asing.join(', ')}.`);
     const aktif = p.versi.find((v) => v.status === 'AKTIF')!;
     const d = buatDraft(request, 'PKS', String(p.id), { params: { ...aktif.params, ...b.params }, berlakuMulai: b.berlakuMulai, catatan: b.catatan ?? null },
-      { versi: aktif.versi, params: aktif.params, berlakuMulai: aktif.berlakuMulai });
+      { pksVersiId: aktif.id, versi: aktif.versi, berlakuMulai: aktif.berlakuMulai, params: aktif.params });
     return HttpResponse.json(d, { status: 201 });
   }),
 
@@ -135,7 +149,7 @@ const konfigurasi: HttpHandler[] = [
     const baris = [...gabung.values()].sort((x, y) => x.level - y.level);
     const versi = aktif[0]?.versi ?? 0;
     const strip = aktif.map(({ level, jabatan, nilaiMin }) => ({ level, jabatan, nilaiMin }));
-    const d = buatDraft(request, 'MATRIKS', b.proses, { proses: b.proses, versi: versi + 1, baris, catatan: b.catatan ?? null },
+    const d = buatDraft(request, 'MATRIKS', b.proses, { proses: b.proses, baris, catatan: b.catatan ?? null },
       { proses: b.proses, versi, baris: strip });
     return HttpResponse.json(d, { status: 201 });
   }),
@@ -171,6 +185,8 @@ const konfigurasi: HttpHandler[] = [
       if (aksi === 'approve') {
         if (d.tipe === 'KONEKSI' && !d.hasilUji?.sukses)
           return problem(409, 'Conflict', 'Draft koneksi hanya bisa disetujui bila uji koneksi terakhir SUKSES.');
+        if (d.tipe === 'KONEKSI' && Date.now() - Date.parse(d.hasilUji!.diujiPada) > 10 * 60_000)
+          return problem(409, 'Conflict', 'Hasil uji koneksi lebih dari 10 menit; ulangi uji koneksi.');
         terapkanDraft(d, user);
         d.status = 'DISETUJUI';
       } else {
@@ -188,31 +204,57 @@ const konfigurasi: HttpHandler[] = [
 
 // ---------------------------------------------------------------- Connection Registry
 
+const DRAFT_TERBUKA = ['DRAFT', 'MENUNGGU_PERSETUJUAN'];
+
+/** Bentuk KoneksiView: koneksi aktif + draft terbuka (terbaru dulu). */
+function koneksiView(k: Koneksi): Koneksi {
+  const draft = db.drafts.filter((d) => d.tipe === 'KONEKSI' && d.referensi === k.kode && DRAFT_TERBUKA.includes(d.status));
+  const t = draft[0];
+  return { ...k, draftId: t?.id ?? null, draftStatus: t?.status ?? null, testTerakhir: t?.hasilUji ?? null, draft };
+}
+
 const koneksi: HttpHandler[] = [
-  http.get(`${O}/koneksi`, () => HttpResponse.json(db.koneksi)),
+  http.get(`${O}/koneksi`, () => HttpResponse.json(db.koneksi.map(koneksiView))),
   http.get(`${O}/koneksi/:kode/aktif`, ({ params }) => {
     const k = db.koneksi.find((x) => x.kode === params.kode);
-    return k ? HttpResponse.json({ ...k, secretRef: undefined }) : tidakAda('Koneksi');
+    if (!k) return tidakAda('Koneksi');
+    const { kode, nama, tipe, url, timeoutMs, retry, versi } = k;
+    return HttpResponse.json({ kode, nama, tipe, url, timeoutMs, retry, versi });
   }),
   http.post(`${O}/koneksi/:kode/draft`, async ({ params, request }) => {
     if (!rolesOf(request).includes(MAKER)) return butuhRole(MAKER);
     const k = db.koneksi.find((x) => x.kode === params.kode);
     if (!k) return tidakAda('Koneksi');
-    const b = (await bodyOf<Partial<Koneksi> & { catatan?: string }>(request)) ?? {};
-    const sebelum = { url: k.url, username: k.username, secretRef: k.secretRef, timeoutMs: k.timeoutMs, retry: k.retry };
-    const d = buatDraft(request, 'KONEKSI', k.kode, { ...sebelum, ...b }, sebelum);
-    k.draftId = d.id;
+    const b = (await bodyOf<DraftKoneksiRequest>(request)) ?? {};
+    if (k.tipe === 'REST' && b.url && !/^https?:\/\//.test(b.url)) return problem(400, 'Bad Request', 'URL REST harus http/https.');
+    if (k.tipe === 'DATABASE' && b.url && !/^jdbc:postgresql:\/\/[^/]+:\d+\/\w+$/.test(b.url))
+      return problem(400, 'Bad Request', 'URL DATABASE harus jdbc:postgresql://host:port/db.');
+    if (b.timeoutMs != null && (b.timeoutMs < 100 || b.timeoutMs > 60000)) return problem(400, 'Bad Request', 'timeoutMs 100–60000.');
+    if (b.retry != null && (b.retry < 0 || b.retry > 5)) return problem(400, 'Bad Request', 'retry 0–5.');
+    const snap = { kode: k.kode, nama: k.nama, tipe: k.tipe, url: k.url, username: k.username ?? null, secretRef: k.secretRef ?? null, timeoutMs: k.timeoutMs, retry: k.retry };
+    const pilih = <T,>(v: T | undefined | null | '', lama: T) => (v === undefined || v === null || v === '' ? lama : v);
+    const baru = {
+      ...snap, url: pilih(b.url, snap.url), username: pilih(b.username, snap.username), secretRef: pilih(b.secretRef, snap.secretRef),
+      timeoutMs: pilih(b.timeoutMs, snap.timeoutMs), retry: pilih(b.retry, snap.retry), catatan: b.catatan ?? null,
+    };
+    const d = buatDraft(request, 'KONEKSI', k.kode, baru, { ...snap, versi: k.versi });
     return HttpResponse.json(d, { status: 201 });
   }),
-  http.post(`${O}/koneksi/draft/:id/test`, async ({ params }) => {
+  http.post(`${O}/koneksi/draft/:id/test`, async ({ params, request }) => {
+    const r = rolesOf(request);
+    if (!r.includes(MAKER) && !r.includes(APPROVER)) return butuhRole(`${MAKER} atau ${APPROVER}`);
     const d = db.drafts.find((x) => x.id === Number(params.id) && x.tipe === 'KONEKSI');
     if (!d) return tidakAda('Draft');
+    if (!DRAFT_TERBUKA.includes(d.status)) return problem(409, 'Conflict', `Draft berstatus ${d.status}, sudah diputus.`);
     const url = String(d.payload.url ?? '');
     const valid = /wiremock-ifgid:8080\/(a|b)$|postgres:5432\/ods_(jpas|jamsyar)$|^fah\.jurnal\.v[12]$/.test(url);
-    await delay(300);
+    await delay(valid ? 300 : 1200);
     d.hasilUji = {
-      sukses: valid, latencyMs: valid ? 42 : 3000, pesan: valid ? 'OK' : 'Gagal terhubung: timeout 3000 ms', diujiPada: nowIso(),
+      sukses: valid, latencyMs: valid ? 42 : 3000,
+      pesan: valid ? 'OK' : `Gagal terhubung ke ${url}: timeout 3000 ms`, diujiPada: nowIso(),
     };
+    catatLog(d.referensi, url, d.payload.tipe === 'DATABASE' ? 'JDBC' : d.payload.tipe === 'KAFKA_TOPIC' ? 'DESCRIBE' : 'GET', valid, d.hasilUji.latencyMs, valid ? 200 : null, null, d.hasilUji, request);
+    addAudit('KONEKSI', d.referensi, 'TEST_KONEKSI', userOf(request), null, { draftId: d.id, url, sukses: valid });
     return HttpResponse.json(d.hasilUji);
   }),
 ];
@@ -283,9 +325,7 @@ async function submitPermohonan(request: Request, kanal: 'WEB' | 'H2H') {
     riwayatPersetujuan: [], levelDibutuhkan: levels,
   };
   db.permohonan.unshift(pm);
-  db.integrationLog.unshift({
-    id: ++db.seq.log, kode: 'IFG_ID', endpoint: `${ifg.url}/ifgid/v1/cif`, status: 'SUKSES', httpStatus: 200, latencyMs: 35, waktu: nowIso(),
-  });
+  catatLog('IFG_ID', `${ifg.url}/ifgid/v1/cif`, 'POST', true, 35, 200, { nik: b.nik, nama: b.namaTerjamin }, { cif: pm.cif, sumber: pm.cifSumber }, request);
   addAudit('PERMOHONAN', id, 'SUBMIT', pm.dibuatOleh!, null, { status: pm.status, jenis: pm.jenis });
   if (levels?.length) buatTugas(pm, levels[0]);
   if (pm.status === 'DISETUJUI') buatTagihan(pm);
@@ -367,20 +407,43 @@ const tugas: HttpHandler[] = [
 const monitor: HttpHandler[] = [
   http.get(`${O}/ods/nasabah`, ({ request }) => {
     const nik = new URL(request.url).searchParams.get('nik');
-    const sumber = db.koneksi.find((k) => k.kode === 'ODS_SOURCE')!.url.split('/').pop()!;
-    return HttpResponse.json({ sumber, data: (db.ods[sumber] ?? []).filter((n) => !nik || n.nik === nik) });
+    const url = db.koneksi.find((k) => k.kode === 'ODS_SOURCE')!.url;
+    const sumber = url.split('/').pop()!;
+    const data = (db.ods[sumber] ?? []).filter((n) => !nik || n.nik === nik);
+    catatLog('ODS_SOURCE', url, 'SQL', true, 8, null, { nik }, { sumber, jumlah: data.length }, request);
+    return HttpResponse.json({ sumber, data });
   }),
   http.get(`${O}/audit`, ({ request }) => {
     const q = new URL(request.url).searchParams;
-    return HttpResponse.json(
-      db.audit.filter((a) => (!q.get('entitas') || a.entitas === q.get('entitas')) && (!q.get('entitasId') || a.entitasId === q.get('entitasId'))),
+    const sama = (a: string, b: string | null) => !b || a.toLowerCase() === b.toLowerCase();
+    const rows = db.audit.filter(
+      (a) => sama(a.entitas, q.get('entitas')) && sama(a.entitasId, q.get('entitasId')) && sama(a.aksi, q.get('aksi')) && sama(a.user, q.get('user')),
     );
+    return halaman(rows, Number(q.get('page') ?? 0), Number(q.get('size') ?? 50));
   }),
   http.get(`${O}/integration-log`, ({ request }) => {
-    const kode = new URL(request.url).searchParams.get('kode');
-    return HttpResponse.json(db.integrationLog.filter((l) => !kode || l.kode === kode));
+    const q = new URL(request.url).searchParams;
+    const rows = db.integrationLog.filter(
+      (l) => (!q.get('kode') || l.kodeKoneksi === q.get('kode')) && (!q.get('sukses') || String(l.sukses) === q.get('sukses')),
+    );
+    return halaman(rows, Number(q.get('page') ?? 0), Number(q.get('limit') ?? 50));
   }),
 ];
+
+const COA: Record<string, [string, string, string, string]> = {
+  PIUTANG_IJK: ['1.1.3.01', 'Piutang IJK', '2.1.5.01', 'Pendapatan IJK Ditangguhkan'],
+  PENERIMAAN_IJK: ['1.1.1.02', 'Bank', '1.1.3.01', 'Piutang IJK'],
+  UTANG_KLAIM: ['5.1.1.01', 'Beban Klaim', '2.1.2.01', 'Utang Klaim'],
+};
+
+/** Event JurnalFah (docs/02 §4): satu baris D dan satu K dengan jumlah sama. */
+function jurnal(target: OutboxEvent[], source: string, jenisTransaksi: string, referensi: string, jumlah: number, asalData?: string) {
+  const [dCoa, dNama, kCoa, kNama] = COA[jenisTransaksi];
+  addOutbox(target, 'JurnalFah', fahTopic(), source, {
+    jenisTransaksi, referensi, tanggal: hariIni(), asalData: asalData ?? 'BARU',
+    baris: [{ coa: dCoa, namaAkun: dNama, posisi: 'D', jumlah }, { coa: kCoa, namaAkun: kNama, posisi: 'K', jumlah }],
+  });
+}
 
 function fahTopic() {
   return db.koneksi.find((k) => k.kode === 'FAH_TOPIC')!.url;
@@ -388,12 +451,11 @@ function fahTopic() {
 
 function buatTagihan(pm: Permohonan) {
   db.tagihan.unshift({
-    id: ++db.seq.tagihan, permohonanId: pm.id, nomorPermohonan: pm.nomor, namaTerjamin: pm.namaTerjamin ?? '',
-    totalTagihan: pm.serviceCharge, status: 'BELUM_BAYAR',
+    id: ++db.seq.tagihan, permohonanId: pm.id, nomorPermohonan: pm.nomor, nik: pm.nik, namaTerjamin: pm.namaTerjamin ?? '',
+    jumlahIjk: pm.ijk, biayaMeterai: pm.biayaMeterai ?? 0, biayaAdministrasi: pm.biayaAdministrasi ?? 0,
+    totalTagihan: pm.serviceCharge, status: 'BELUM_BAYAR', referensiBayar: null, dibayarPada: null, dibuatPada: nowIso(),
   });
-  addOutbox(db.outboxSertifikat, 'JurnalFah', fahTopic(), 'sertifikat-ijk-service', {
-    jenisTransaksi: 'PIUTANG_IJK', referensi: pm.nomor, jumlah: pm.ijk,
-  });
+  jurnal(db.outboxSertifikat, 'sertifikat-ijk-service', 'PIUTANG_IJK', pm.nomor, pm.ijk, pm.asalData);
 }
 
 const ijk: HttpHandler[] = [
@@ -418,76 +480,197 @@ const tagihan: HttpHandler[] = [
     if (t.status === 'LUNAS') return problem(409, 'Sudah lunas', 'Tagihan sudah dibayar');
     await delay(500);
     t.status = 'LUNAS';
+    t.referensiBayar = `IFGPAY-${Date.now()}`;
+    t.dibayarPada = nowIso();
     const pm = db.permohonan.find((x) => x.id === t.permohonanId);
-    const nomor = `SK/JKT/202612/${String(++db.seq.sertifikat).padStart(6, '0')}`;
+    const params2 = paramsAktif(pm?.pksId ?? 1);
+    const nomor = `SK/${pm?.kodeCabang ?? 'JKT'}/202612/${String(++db.seq.sertifikat).padStart(6, '0')}`;
+    const mulai = pm?.tanggalAkad ?? hariIni();
+    const akhir = new Date(mulai);
+    akhir.setMonth(akhir.getMonth() + (pm?.tenorBulan ?? 12));
+    const pks = db.pks.find((x) => x.id === pm?.pksId);
     db.sertifikat.unshift({
-      nomor, permohonanId: t.permohonanId, nik: pm?.nik ?? '', nama: t.namaTerjamin, nilaiPenjaminan: pm?.nilaiPenjaminan ?? 0,
-      tanggalMulai: '2026-12-08', tanggalAkhir: '2028-12-08', status: 'AKTIF', statusIjk: 'LUNAS',
+      id: ++db.seq.sertifikatId, nomor, permohonanId: t.permohonanId, nomorPermohonan: t.nomorPermohonan, pksId: pm?.pksId,
+      pksVersi: pm?.pksVersi, nomorPks: pks?.nomorPks, namaMitra: pks?.namaMitra, kodeCabang: pm?.kodeCabang, asalData: pm?.asalData,
+      nik: pm?.nik ?? '', nama: t.namaTerjamin, cif: pm?.cif, plafond: pm?.plafond, coverage: params2?.coverage,
+      nilaiPenjaminan: pm?.nilaiPenjaminan ?? 0, tenorBulan: pm?.tenorBulan, tanggalMulai: mulai,
+      tanggalAkhir: akhir.toLocaleDateString('sv-SE'), ijk: pm?.ijk, status: 'AKTIF', statusIjk: 'LUNAS',
+      klaimParams: params2 && {
+        minKolektibilitasKlaim: params2.minKolektibilitasKlaim, minHariTunggakanKlaim: params2.minHariTunggakanKlaim,
+        daluwarsaKlaimHari: params2.daluwarsaKlaimHari, formatNomorSkKlaim: params2.formatNomorSkKlaim,
+      },
+      diterbitkanPada: nowIso(),
     });
-    addOutbox(db.outboxSertifikat, 'JurnalFah', fahTopic(), 'sertifikat-ijk-service', {
-      jenisTransaksi: 'PENERIMAAN_IJK', referensi: nomor, jumlah: t.totalTagihan,
-    });
+    jurnal(db.outboxSertifikat, 'sertifikat-ijk-service', 'PENERIMAAN_IJK', nomor, t.jumlahIjk ?? 0, pm?.asalData);
     addOutbox(db.outboxSertifikat, 'SertifikatTerbit', 'sertifikat.terbit', 'sertifikat-ijk-service', { nomorSertifikat: nomor });
-    return HttpResponse.json({ tagihanId: t.id, status: t.status, nomorSertifikat: nomor });
+    return HttpResponse.json({ tagihanId: t.id, status: t.status, referensiBayar: t.referensiBayar, nomorSertifikat: nomor });
   }),
-  http.get(`${S}/sertifikat`, () => HttpResponse.json(db.sertifikat)),
-  http.get(`${S}/sertifikat/:nomor`, ({ params }) => {
-    const s = db.sertifikat.find((x) => x.nomor === decodeURIComponent(String(params.nomor)));
+  http.get(`${S}/sertifikat`, ({ request }) => {
+    const nik = new URL(request.url).searchParams.get('nik');
+    return HttpResponse.json(db.sertifikat.filter((x) => !nik || x.nik === nik));
+  }),
+  // Nomor berisi "/" → hanya lewat ?nomor= (docs/02 §2). Rute statis didaftarkan sebelum /:id.
+  http.get(`${S}/sertifikat/detail`, ({ request }) => {
+    const s = db.sertifikat.find((x) => x.nomor === new URL(request.url).searchParams.get('nomor'));
+    return s ? HttpResponse.json(s) : problem(404, 'Tidak ditemukan', 'Sertifikat tidak ditemukan');
+  }),
+  http.get(`${S}/sertifikat/:id/pdf`, ({ params }) => {
+    const s = db.sertifikat.find((x) => x.id === Number(params.id));
+    if (!s) return problem(404, 'Tidak ditemukan', 'Sertifikat tidak ditemukan');
+    return new HttpResponse(
+      pdfSederhana('SERTIFIKAT KAFALAH', [
+        `Nomor: ${s.nomor}`, `Terjamin: ${s.nama} (NIK ${s.nik})`, `Nilai penjaminan: Rp ${s.nilaiPenjaminan.toLocaleString('id-ID')}`,
+        `Masa: ${s.tanggalMulai} s.d. ${s.tanggalAkhir}`, `Penerima jaminan: ${s.namaMitra ?? '-'}`,
+      ]),
+      { headers: { 'Content-Type': 'application/pdf' } },
+    );
+  }),
+  http.get(`${S}/sertifikat/:id`, ({ params }) => {
+    const s = db.sertifikat.find((x) => x.id === Number(params.id));
     return s ? HttpResponse.json(s) : problem(404, 'Tidak ditemukan', 'Sertifikat tidak ditemukan');
   }),
 ];
 
 const outbox: HttpHandler[] = [http.get(`${S}/outbox`, () => HttpResponse.json(db.outboxSertifikat))];
 
+// klaim-service: sertifikat_ref dibentuk dari sertifikat (mock: langsung dari db.sertifikat).
+const sertifikatRef = (x: Sertifikat) => ({
+  nomor: x.nomor, nik: x.nik, nama: x.nama, kodeCabang: x.kodeCabang, asalData: x.asalData, nilaiPenjaminan: x.nilaiPenjaminan,
+  coverage: x.coverage, tanggalMulai: x.tanggalMulai, tanggalAkhir: x.tanggalAkhir, statusIjk: x.statusIjk, status: x.status,
+  klaimParams: x.klaimParams, diperbaruiPada: x.diterbitkanPada,
+});
+
+interface TugasKlaimMock { taskId: string; klaimId: number; nomorKlaim: string; level: number; jabatan: string; nilaiKlaim: number; dibuatPada: string; levels: LevelKewenangan[] }
+const tugasKlaim: TugasKlaimMock[] = [];
+
+function cekKlaim(b: Partial<KlaimRequest> | null): string | null {
+  if (!b?.nomorSertifikat) return 'nomorSertifikat wajib diisi.';
+  if (!b.kolektibilitas || b.kolektibilitas < 1 || b.kolektibilitas > 5) return 'kolektibilitas harus 1–5.';
+  if (b.hariTunggakan == null || b.hariTunggakan < 0) return 'hariTunggakan harus ≥ 0.';
+  if (!b.tanggalWanprestasi) return 'tanggalWanprestasi wajib diisi.';
+  if (!b.outstandingPokok || b.outstandingPokok <= 0 || !b.nilaiDiajukan || b.nilaiDiajukan <= 0) return 'outstandingPokok dan nilaiDiajukan harus > 0.';
+  return null;
+}
+
 const klaimHandlers: HttpHandler[] = [
   http.get(`${K}/sertifikat-ref`, ({ request }) => {
     const q = new URL(request.url).searchParams;
     return HttpResponse.json(
-      db.sertifikat.filter((s) => (!q.get('nik') || s.nik === q.get('nik')) && (!q.get('nomor') || s.nomor === q.get('nomor'))),
+      db.sertifikat.filter((s) => (!q.get('nik') || s.nik === q.get('nik')) && (!q.get('nomor') || s.nomor === q.get('nomor'))).map(sertifikatRef),
     );
   }),
-  http.post(`${K}/klaim/validasi`, async ({ request }) => HttpResponse.json(validasiKlaim(await request.json()))),
+  http.post(`${K}/klaim/validasi`, async ({ request }) => {
+    const b = await bodyOf<KlaimRequest>(request);
+    const salah = cekKlaim(b);
+    if (salah) return problem(400, 'Bad Request', salah);
+    if (!db.sertifikat.some((x) => x.nomor === b!.nomorSertifikat)) return tidakAda('Sertifikat');
+    return HttpResponse.json(validasiKlaim(b!));
+  }),
   http.post(`${K}/klaim`, async ({ request }) => {
-    const b = (await request.json()) as Record<string, unknown>;
-    const v = validasiKlaim(b);
+    const b = await bodyOf<KlaimRequest>(request);
+    const salah = cekKlaim(b);
+    if (salah) return problem(400, 'Bad Request', salah);
+    const s = db.sertifikat.find((x) => x.nomor === b!.nomorSertifikat);
+    if (!s) return tidakAda('Sertifikat');
+    if (db.klaim.some((k) => k.nomorSertifikat === s.nomor && k.status === 'MENUNGGU_PERSETUJUAN'))
+      return problem(409, 'Conflict', 'Sertifikat sudah memiliki klaim yang menunggu persetujuan.');
+    const v = validasiKlaim(b!);
     const id = ++db.seq.klaim;
-    const k = {
-      id, nomor: `KLM/JKT/2026/${String(id).padStart(5, '0')}`, nomorSertifikat: String(b.nomorSertifikat),
-      status: v.lulus ? 'MENUNGGU_PERSETUJUAN' : 'DITOLAK_SISTEM', nilaiDiajukan: Number(b.nilaiDiajukan),
-      nilaiDisetujui: v.lulus ? v.nilaiDisetujui : null, nomorSk: null, checklist: v.checklist,
+    const k: Klaim = {
+      id, nomor: `KLM/${s.kodeCabang ?? 'JKT'}/2026/${String(id).padStart(5, '0')}`, nomorSertifikat: s.nomor,
+      status: v.lulus ? 'MENUNGGU_PERSETUJUAN' : 'DITOLAK_SISTEM', kolektibilitas: b!.kolektibilitas, hariTunggakan: b!.hariTunggakan,
+      tanggalWanprestasi: b!.tanggalWanprestasi, outstandingPokok: b!.outstandingPokok, nilaiDiajukan: b!.nilaiDiajukan,
+      nilaiDisetujui: v.nilaiDisetujui, nomorSk: null, checklist: v.checklist, riwayatPersetujuan: [], dibuatOleh: userOf(request), dibuatPada: nowIso(),
     };
     db.klaim.unshift(k);
+    if (v.lulus) {
+      const levels = levelsFor('KLAIM', v.nilaiDisetujui!);
+      if (levels.length) tugasKlaim.push(tugasKlaimBaru(k, levels, 0));
+    }
     return HttpResponse.json(k, { status: 201 });
   }),
   http.get(`${K}/klaim`, () => HttpResponse.json(db.klaim)),
+  http.get(`${K}/klaim/:id/sk-pdf`, ({ params }) => {
+    const k = db.klaim.find((x) => x.id === Number(params.id));
+    if (!k) return problem(404, 'Tidak ditemukan', 'Klaim tidak ditemukan');
+    if (k.status !== 'DISETUJUI') return problem(409, 'Conflict', 'SK Klaim hanya tersedia untuk klaim DISETUJUI.');
+    return new HttpResponse(
+      pdfSederhana('SURAT KEPUTUSAN KLAIM', [
+        `Nomor SK: ${k.nomorSk}`, `Nomor klaim: ${k.nomor}`, `Sertifikat: ${k.nomorSertifikat}`,
+        `Nilai disetujui: Rp ${(k.nilaiDisetujui ?? 0).toLocaleString('id-ID')}`,
+        ...(k.riwayatPersetujuan ?? []).map((r) => `Level ${r.level} ${r.jabatan}: ${r.keputusan} oleh ${r.diputusOleh}`),
+      ]),
+      { headers: { 'Content-Type': 'application/pdf' } },
+    );
+  }),
   http.get(`${K}/klaim/:id`, ({ params }) => {
     const k = db.klaim.find((x) => x.id === Number(params.id));
     return k ? HttpResponse.json(k) : problem(404, 'Tidak ditemukan', 'Klaim tidak ditemukan');
   }),
   http.get(`${K}/tugas`, ({ request }) => {
-    const role = new URL(request.url).searchParams.get('role');
-    const out = db.klaim
-      .filter((k) => k.status === 'MENUNGGU_PERSETUJUAN')
-      .map((k) => ({ taskId: `k-${k.id}`, klaimId: k.id, nomorKlaim: k.nomor, level: 1, jabatan: 'PEMRAKARSA_KLAIM', nilaiKlaim: k.nilaiDisetujui }));
-    return HttpResponse.json(out.filter((t) => !role || t.jabatan === role));
+    const role = new URL(request.url).searchParams.get('role') ?? rolesOf(request)[0];
+    return HttpResponse.json(tugasKlaim.filter((t) => t.jabatan === role).map(({ levels: _l, ...t }) => t));
+  }),
+  http.post(`${K}/tugas/:taskId/selesai`, async ({ params, request }) => {
+    const i = tugasKlaim.findIndex((t) => t.taskId === params.taskId);
+    if (i < 0) return tidakAda('Tugas');
+    const t = tugasKlaim[i];
+    if (!rolesOf(request).includes(t.jabatan)) return problem(403, 'Forbidden', `Tugas ini untuk ${t.jabatan}.`);
+    const b = await bodyOf<KeputusanTugas>(request);
+    if (!b || (b.keputusan !== 'SETUJU' && b.keputusan !== 'TOLAK')) return problem(400, 'Bad Request', 'keputusan harus SETUJU atau TOLAK.');
+    if (b.keputusan === 'TOLAK' && !b.catatan?.trim()) return problem(400, 'Bad Request', 'Catatan wajib untuk TOLAK.');
+    const k = db.klaim.find((x) => x.id === t.klaimId)!;
+    tugasKlaim.splice(i, 1);
+    k.riwayatPersetujuan = [...(k.riwayatPersetujuan ?? []), {
+      level: t.level, jabatan: t.jabatan, keputusan: b.keputusan, catatan: b.catatan ?? null, diputusOleh: userOf(request), diputusPada: nowIso(),
+    }];
+    const idx = t.levels.findIndex((l) => l.level === t.level);
+    let selesai = true;
+    if (b.keputusan === 'TOLAK') k.status = 'DITOLAK';
+    else if (idx + 1 < t.levels.length) {
+      tugasKlaim.push(tugasKlaimBaru(k, t.levels, idx + 1));
+      selesai = false;
+    } else {
+      const s = db.sertifikat.find((x) => x.nomor === k.nomorSertifikat);
+      k.status = 'DISETUJUI';
+      k.nomorSk = `SKK/${s?.kodeCabang ?? 'JKT'}/2026/${String(k.id).padStart(5, '0')}`;
+      if (s) s.status = 'KLAIM';
+      jurnal(db.outboxKlaim, 'klaim-service', 'UTANG_KLAIM', k.nomor, k.nilaiDisetujui ?? 0, s?.asalData ?? undefined);
+    }
+    return HttpResponse.json({
+      taskId: t.taskId, klaimId: k.id, nomorKlaim: k.nomor, level: t.level, jabatan: t.jabatan, keputusan: b.keputusan,
+      statusKlaim: k.status, prosesSelesai: selesai, nomorSk: k.nomorSk,
+    });
   }),
   http.get(`${K}/outbox`, () => HttpResponse.json(db.outboxKlaim)),
 ];
 
-function validasiKlaim(raw: unknown) {
-  const b = raw as { nomorSertifikat: string; kolektibilitas: number; hariTunggakan: number; outstandingPokok: number; nilaiDiajukan: number };
+function tugasKlaimBaru(k: Klaim, levels: LevelKewenangan[], i: number): TugasKlaimMock {
+  return {
+    taskId: `k-${k.id}-${levels[i].level}`, klaimId: k.id, nomorKlaim: k.nomor, level: levels[i].level, jabatan: levels[i].jabatan,
+    nilaiKlaim: k.nilaiDisetujui ?? 0, dibuatPada: nowIso(), levels,
+  };
+}
+
+function validasiKlaim(b: KlaimRequest) {
   const s = db.sertifikat.find((x) => x.nomor === b.nomorSertifikat);
-  const batas = Math.min(b.outstandingPokok * Number(paramsAktif(1)?.coverage ?? 0.75), s?.nilaiPenjaminan ?? 0);
+  const kp = s?.klaimParams ?? {};
+  const minKol = kp.minKolektibilitasKlaim ?? 3;
+  const minHari = kp.minHariTunggakanKlaim ?? 90;
+  const daluwarsa = kp.daluwarsaKlaimHari ?? 180;
+  const sejak = Math.floor((Date.now() - Date.parse(b.tanggalWanprestasi)) / 86_400_000);
+  const batas = Math.round(Math.min(b.outstandingPokok * Number(s?.coverage ?? 0.75), s?.nilaiPenjaminan ?? 0));
+  const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
   const checklist: HasilRule[] = [
-    { kode: 'K01', lulus: s?.status === 'AKTIF', pesan: 'Sertifikat berstatus AKTIF' },
-    { kode: 'K02', lulus: s?.statusIjk === 'LUNAS', pesan: 'IJK sudah LUNAS' },
-    { kode: 'K03', lulus: b.kolektibilitas >= 3, pesan: 'Kolektibilitas ≥ 3' },
-    { kode: 'K04', lulus: b.hariTunggakan >= 90, pesan: 'Hari tunggakan ≥ 90' },
-    { kode: 'K05', lulus: true, pesan: 'Pengajuan ≤ 180 hari sejak wanprestasi' },
-    { kode: 'K06', lulus: b.nilaiDiajukan <= batas, pesan: `Nilai klaim ≤ ${batas}` },
+    { kode: 'K01', lulus: s?.status === 'AKTIF', pesan: s?.status === 'AKTIF' ? 'Sertifikat AKTIF' : `Sertifikat berstatus ${s?.status ?? 'tidak ada'}` },
+    { kode: 'K02', lulus: s?.statusIjk === 'LUNAS', pesan: s?.statusIjk === 'LUNAS' ? 'IJK sudah LUNAS' : 'IJK belum lunas' },
+    { kode: 'K03', lulus: b.kolektibilitas >= minKol, pesan: b.kolektibilitas >= minKol ? `Kolektibilitas ${b.kolektibilitas} ≥ ${minKol}` : `Kolektibilitas ${b.kolektibilitas} < minimal ${minKol}` },
+    { kode: 'K04', lulus: b.hariTunggakan >= minHari, pesan: b.hariTunggakan >= minHari ? `Tunggakan ${b.hariTunggakan} hari ≥ ${minHari}` : `Tunggakan ${b.hariTunggakan} hari < minimal ${minHari}` },
+    { kode: 'K05', lulus: sejak <= daluwarsa, pesan: sejak <= daluwarsa ? `Diajukan ${sejak} hari sejak wanprestasi (≤ ${daluwarsa})` : `Lewat ${daluwarsa} hari sejak wanprestasi` },
+    { kode: 'K06', lulus: b.nilaiDiajukan <= batas, pesan: b.nilaiDiajukan <= batas ? `Nilai diajukan ≤ ${rp(batas)}` : `Nilai diajukan melebihi batas ${rp(batas)}` },
   ];
   const lulus = checklist.every((c) => c.lulus);
-  return { lulus, nilaiDisetujui: lulus ? Math.min(b.nilaiDiajukan, batas) : null, checklist };
+  return { lulus, nilaiDisetujui: lulus ? Math.round(b.nilaiDiajukan) : null, checklist };
 }
 
 /** Kunci = "layanan:grup" (GRUP_MOCK di enabled.ts). */

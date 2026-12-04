@@ -18,7 +18,12 @@ Screens and flow: `docs/05-DEMO-SCRIPT.md` (that is the acceptance test). API: `
   `X-Correlation-Id`.
 - Menu by role: Mitra sees only "Permohonan Baru" and "Daftar Permohonan".
 - Money format `Rp 1.234.567` (id-ID, no decimals); dates `dd MMM yyyy`.
-- Status colours: DISETUJUI green, MENUNGGU_PERSETUJUAN blue, DITOLAK/DITOLAK_SISTEM red, LUNAS green, BELUM_BAYAR orange.
+- Brand (IFG, from `public/brand/ifg-logo.png`): all colours live in `src/theme.ts` (AntD `ConfigProvider` theme +
+  `WARNA`/`NADA`/`AVATAR_PERAN`) and `src/brand/brand.css`; never hard-code other hex values in pages. Primary red
+  `#E30427`, dark red `#B8001F` (links, active tab/menu, red text on white), tint `#FDE7EA` (active menu/row), radius 10.
+  Logo = `<img>` of the PNG (never redrawn), always on a white background; text fallback if the file is missing.
+- Status colours (semantic, never brand red; use `StatusTag`/`NadaTag`): DISETUJUI/LUNAS green `#1E7B4F`,
+  MENUNGGU_PERSETUJUAN blue `#1F5C99`, BELUM_BAYAR orange `#9A4A0C`, DITOLAK/DITOLAK_SISTEM maroon `#8F0018` + icon.
 - Config screens must show the diff (sebelum vs sesudah) in the approval view, and the test-connection result with latency.
 - Use MSW mocks (`src/mocks`) built from docs/02 and the deployed DTOs until the backend endpoint exists.
   `VITE_USE_MOCK` = `true` | `false` | comma list of whole services (`klaim`) or endpoint groups (`originasi:tugas`);
@@ -28,3 +33,4 @@ Screens and flow: `docs/05-DEMO-SCRIPT.md` (that is the acceptance test). API: `
   orange "MOCK: …" tag. Mocked groups keep their own in-memory data (e.g. mock permohonan reads mock PKS params, lost on
   reload). Before code freeze / `promote-demo.sh` the frontend must be built with `VITE_USE_MOCK=false` (no tag).
 - Keep the demo path fast: preview IJK debounce 400 ms, refetch inbox every 5 s.
+- UI/UX dan warna: ikuti docs/07-UI-UX.md (palet IFG, pola komponen, prioritas P1–P3).

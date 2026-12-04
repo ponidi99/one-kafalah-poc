@@ -7,6 +7,8 @@ import idID from 'antd/locale/id_ID';
 import { AuthProvider } from './auth/AuthContext';
 import { mockedGroups } from './mocks/enabled';
 import AppRoutes from './routes';
+import { antdTheme } from './theme';
+import './brand/brand.css';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 2000 } },
@@ -20,7 +22,7 @@ async function bootstrap() {
   }
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <ConfigProvider locale={idID} theme={{ token: { colorPrimary: '#0b7a5a', borderRadius: 6 } }}>
+      <ConfigProvider locale={idID} theme={antdTheme}>
         <AntApp>
           <QueryClientProvider client={queryClient}>
             <AuthProvider>

@@ -116,11 +116,13 @@ export interface TestKoneksi {
   diujiPada: string;
 }
 
+export type TipeKoneksi = 'REST' | 'DATABASE' | 'KAFKA_TOPIC';
+
+/** GET /api/koneksi (KoneksiService.KoneksiView): koneksi aktif + draft terbuka. */
 export interface Koneksi {
-  id: number;
   kode: string;
   nama: string;
-  tipe: 'REST' | 'DATABASE' | 'KAFKA_TOPIC';
+  tipe: TipeKoneksi;
   url: string;
   username?: string | null;
   secretRef?: string | null;
@@ -128,8 +130,23 @@ export interface Koneksi {
   retry: number;
   status: string;
   versi: number;
-  draftId?: number;
+  diubahOleh?: string | null;
+  diubahPada?: string | null;
+  /** Draft terbuka terbaru (DRAFT / MENUNGGU_PERSETUJUAN) atau null. */
+  draftId?: number | null;
+  draftStatus?: StatusDraft | null;
   testTerakhir?: TestKoneksi | null;
+  draft?: DraftView[];
+}
+
+/** POST /api/koneksi/{kode}/draft – field kosong diambil dari koneksi aktif. */
+export interface DraftKoneksiRequest {
+  url?: string;
+  username?: string;
+  secretRef?: string;
+  timeoutMs?: number;
+  retry?: number;
+  catatan?: string;
 }
 
 export type AsalData = 'BARU' | 'EX_JPAS' | 'EX_JSR';
@@ -222,26 +239,32 @@ export interface OdsNasabah {
   }[];
 }
 
+/** GET /api/audit (AuditQueryService.AuditView); total di header X-Total-Count. */
 export interface AuditTrail {
   id: number;
   entitas: string;
   entitasId: string;
   aksi: string;
   user: string;
-  waktu: string;
   sebelum?: unknown;
   sesudah?: unknown;
+  correlationId?: string | null;
+  waktu: string;
 }
 
+/** GET /api/integration-log (IntegrationLogService.LogView); total di header X-Total-Count. */
 export interface IntegrationLog {
   id: number;
-  kode: string;
+  kodeKoneksi: string;
   endpoint: string;
-  status: string;
-  httpStatus?: number;
+  metode: string;
+  requestBody?: unknown;
+  responseBody?: unknown;
+  httpStatus?: number | null;
+  sukses: boolean;
   latencyMs: number;
+  correlationId?: string | null;
   waktu: string;
-  correlationId?: string;
 }
 
 export interface IjkHitungResponse {
@@ -253,30 +276,72 @@ export interface IjkHitungResponse {
   jadwal?: { bulan: number; outstandingAwal: number; ijkBulan: number }[];
 }
 
+/** GET /api/tagihan-ijk (sertifikat-ijk TagihanView). */
 export interface TagihanIjk {
   id: number;
   permohonanId: number;
   nomorPermohonan: string;
+  nik?: string;
   namaTerjamin: string;
+  jumlahIjk?: number;
+  biayaMeterai?: number;
+  biayaAdministrasi?: number;
   totalTagihan: number;
-  status: string;
+  status: 'BELUM_BAYAR' | 'LUNAS' | string;
+  referensiBayar?: string | null;
+  dibayarPada?: string | null;
+  dibuatPada?: string;
 }
 
+/** POST /api/tagihan-ijk/{id}/bayar (TagihanService.HasilBayar). */
+export interface HasilBayar {
+  tagihanId: number;
+  status: string;
+  referensiBayar?: string;
+  nomorSertifikat: string;
+}
+
+export interface KlaimParams {
+  minKolektibilitasKlaim?: number;
+  minHariTunggakanKlaim?: number;
+  daluwarsaKlaimHari?: number;
+  formatNomorSkKlaim?: string;
+}
+
+/** GET /api/sertifikat, /api/sertifikat/{id}, /api/sertifikat/detail?nomor= (SertifikatView). */
 export interface Sertifikat {
+  id: number;
   nomor: string;
-  permohonanId: number;
+  permohonanId: number | null;
+  nomorPermohonan?: string | null;
+  pksId?: number | null;
+  pksVersi?: number | null;
+  nomorPks?: string | null;
+  namaMitra?: string | null;
+  kodeCabang?: string | null;
+  asalData?: string | null;
   nik: string;
+  /** Nama terjamin. */
   nama: string;
+  cif?: string | null;
+  plafond?: number | null;
+  coverage?: number | null;
   nilaiPenjaminan: number;
+  tenorBulan?: number | null;
   tanggalMulai: string;
   tanggalAkhir: string;
-  status: string;
+  ijk?: number | null;
   statusIjk: string;
+  status: string;
+  klaimParams?: KlaimParams | null;
+  diterbitkanPada?: string | null;
 }
 
+/** GET /api/outbox (sertifikat-ijk, klaim): envelope event docs/02 §4 + topic Kafka sebenarnya. */
 export interface OutboxEvent {
   eventId: string;
   eventType: string;
+  version?: number;
   topic: string;
   occurredAt: string;
   source: string;
@@ -284,13 +349,85 @@ export interface OutboxEvent {
   data: Record<string, unknown>;
 }
 
+export interface BarisJurnal {
+  coa: string;
+  namaAkun?: string;
+  posisi: 'D' | 'K';
+  jumlah: number;
+}
+
+/** GET /api/sertifikat-ref (klaim-service SertifikatRefView). */
+export interface SertifikatRef {
+  nomor: string;
+  nik: string;
+  nama: string;
+  kodeCabang?: string | null;
+  asalData?: string | null;
+  nilaiPenjaminan: number;
+  coverage?: number | null;
+  tanggalMulai: string;
+  tanggalAkhir: string;
+  statusIjk: string;
+  status: string;
+  klaimParams?: KlaimParams | null;
+  diperbaruiPada?: string | null;
+}
+
+export interface KlaimRequest {
+  nomorSertifikat: string;
+  kolektibilitas: number;
+  hariTunggakan: number;
+  tanggalWanprestasi: string;
+  outstandingPokok: number;
+  nilaiDiajukan: number;
+}
+
+/** POST /api/klaim/validasi. */
+export interface ValidasiKlaim {
+  lulus: boolean;
+  nilaiDisetujui: number | null;
+  checklist: HasilRule[];
+}
+
+/** POST /api/klaim, GET /api/klaim, /api/klaim/{id} (KlaimView). */
 export interface Klaim {
   id: number;
   nomor: string;
   nomorSertifikat: string;
   status: string;
+  kolektibilitas?: number;
+  hariTunggakan?: number;
+  tanggalWanprestasi?: string;
+  outstandingPokok?: number;
   nilaiDiajukan?: number;
   nilaiDisetujui: number | null;
   nomorSk: string | null;
   checklist: HasilRule[];
+  riwayatPersetujuan?: RiwayatPersetujuan[];
+  dibuatOleh?: string;
+  dibuatPada?: string;
+}
+
+/** GET /api/tugas (klaim TugasView). */
+export interface TugasKlaim {
+  taskId: string;
+  klaimId: number;
+  nomorKlaim: string;
+  level: number;
+  jabatan: string;
+  nilaiKlaim: number;
+  dibuatPada?: string;
+}
+
+/** POST /api/tugas/{taskId}/selesai (klaim SelesaiView). */
+export interface SelesaiKlaim {
+  taskId: string;
+  klaimId: number;
+  nomorKlaim: string;
+  level: number;
+  jabatan: string;
+  keputusan: 'SETUJU' | 'TOLAK';
+  statusKlaim: string;
+  prosesSelesai: boolean;
+  nomorSk: string | null;
 }
