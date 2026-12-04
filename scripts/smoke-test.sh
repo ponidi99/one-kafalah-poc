@@ -23,7 +23,11 @@ T=$(get maker.jkt MAKER_CABANG "$S/api/tagihan-ijk?status=BELUM_BAYAR" | jq -r -
 [ "$T" != "null" ] || fail "tagihan IJK tidak terbentuk"
 SER=$(post maker.jkt MAKER_CABANG "$S/api/tagihan-ijk/$T/bayar")
 NOMOR=$(echo "$SER" | jq -r .nomorSertifikat); [ "$NOMOR" != "null" ] || fail "sertifikat tidak terbit: $SER"
-curl ${CURL_OPTS:-} -fsS -o /tmp/sertifikat.pdf "$S/api/sertifikat/$(jq -rn --arg v "$NOMOR" '$v|@uri')/pdf" && head -c 4 /tmp/sertifikat.pdf | grep -q "%PDF" || fail "PDF sertifikat"
+NOMOR_Q=$(jq -rn --arg v "$NOMOR" '$v|@uri')   # nomor berisi '/': selalu lewat ?nomor=, bukan path
+get maker.jkt MAKER_CABANG "$S/api/sertifikat/detail?nomor=$NOMOR_Q" | jq -e --arg n "$NOMOR" '.nomor==$n and .statusIjk=="LUNAS" and (.klaimParams|type=="object")' >/dev/null || fail "detail sertifikat $NOMOR"
+PDF_OUT=$(mktemp "${TMPDIR:-/tmp}/sertifikat.XXXXXX")
+curl ${CURL_OPTS:-} -fsS -o "$PDF_OUT" "$S/api/sertifikat/pdf?nomor=$NOMOR_Q" && head -c 4 "$PDF_OUT" | grep -q "%PDF" || fail "PDF sertifikat"
+rm -f "$PDF_OUT"
 ok "sertifikat $NOMOR terbit + PDF"
 
 # 2. UC1 – CBC dengan 3 level

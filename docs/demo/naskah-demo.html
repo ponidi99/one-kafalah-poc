@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naskah Demo & Uji – One Kafalah POC (8 Des 2026)</title>
+<style>
+  :root{--red:#E30427;--red-d:#B8001F;--tint:#FDE7EA;--ink:#1F2328;--ink2:#5A6169;--line:#E3E5E8;--bg:#F6F7F9;--ok:#1E7B4F;--okbg:#E4F3EB;--bad:#8F0018;--badbg:#FBE3E7;--info:#1F5C99;--infobg:#E6F0FA}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.5}
+  header{background:var(--red);color:#fff;padding:18px 28px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+  header h1{margin:0;font-size:22px;font-weight:700}
+  header p{margin:2px 0 0;font-size:13px}
+  .bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 28px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .bar nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 520px}
+  .bar nav a{font-size:13px;color:var(--ink);text-decoration:none;padding:6px 10px;border-radius:8px}
+  .bar nav a:hover{background:var(--tint);color:var(--red-d)}
+  .chip{font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
+  .c-ok{background:var(--okbg);color:var(--ok)}.c-bad{background:var(--badbg);color:var(--bad)}.c-todo{background:#EEF0F2;color:#3B424A}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px;min-height:36px}
+  button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+  button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  main{max-width:1280px;margin:0 auto;padding:24px 28px 80px}
+  section{scroll-margin-top:96px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:0 0 20px}
+  h2{margin:0 0 4px;font-size:20px}
+  h2 .t{font-size:13px;font-weight:600;color:var(--red-d);background:var(--tint);border-radius:6px;padding:2px 8px;margin-left:8px;vertical-align:middle}
+  .sub{margin:0 0 14px;color:var(--ink2);font-size:14px}
+  .who{display:inline-block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:#EEF0F2;border-radius:6px;padding:1px 7px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);background:#FAFBFC}
+  td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr.pass td{background:#F3FAF6}tr.fail td{background:#FDF1F3}
+  .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .exp b{color:var(--ink)}
+  .st{display:flex;gap:6px}
+  .st button{min-height:32px;padding:4px 10px;font-size:13px}
+  .st button.on-ok{background:var(--ok);border-color:var(--ok);color:#fff}
+  .st button.on-bad{background:var(--bad);border-color:var(--bad);color:#fff}
+  td input{width:100%;min-width:120px;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+  .say{margin:14px 0 0;border-left:4px solid var(--red);background:var(--tint);padding:10px 14px;border-radius:0 10px 10px 0;font-size:14px}
+  .say b{color:var(--red-d)}
+  .note{margin:12px 0 0;background:var(--infobg);color:#173F66;padding:10px 14px;border-radius:10px;font-size:14px}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .box{border:1px solid var(--line);border-radius:12px;padding:14px}
+  .box h3{margin:0 0 6px;font-size:15px}
+  .scroll{overflow-x:auto}
+  .timer{font-variant-numeric:tabular-nums;font-weight:700;font-size:18px}
+  tr.now td{background:#FFF6D6 !important;font-weight:600}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--line)}
+  .chk input{width:18px;height:18px;margin-top:3px;accent-color:var(--red)}
+  footer{color:var(--ink2);font-size:12px;text-align:center;padding:10px}
+  @media (max-width:820px){.grid2{grid-template-columns:1fr}header,main,.bar{padding-left:14px;padding-right:14px}}
+  @media print{.bar,.st button,button{display:none!important}body{background:#fff}section{break-inside:avoid;border:0;padding:8px 0}header{background:#fff;color:var(--ink);border-bottom:3px solid var(--red)}td input{border:0}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>One Kafalah POC – Naskah Demo &amp; Uji Langkah demi Langkah</h1>
+    <p>Demo ke tim evaluasi IFG · Selasa, 8 Desember 2026 · ±2 jam · project OpenShift <b>onekafalah-demo</b> · data dummy</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <span>Waktu demo:</span><span class="timer" id="timer">00:00</span>
+    <button class="primary" id="tStart" type="button">Mulai</button>
+    <button id="tStop" type="button" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.7)">Henti</button>
+  </div>
+</header>
+
+<div class="bar">
+  <nav aria-label="Bagian">
+    <a href="#persiapan">Persiapan</a><a href="#data">Data</a><a href="#alur">Alur 2 jam</a>
+    <a href="#T1">UC1 CAC</a><a href="#T2">IJK &amp; Sertifikat</a><a href="#T3">UC1 CBC</a>
+    <a href="#T4">S1 PKS</a><a href="#T5">S2 Matriks</a><a href="#T6">UC2 Klaim</a>
+    <a href="#T7">S3 IFG ID</a><a href="#T8">S4 ODS</a><a href="#T9">Penutup</a><a href="#masalah">Masalah</a><a href="#qa">Tanya jawab</a>
+  </nav>
+  <span class="chip c-ok" id="cOk">0 lulus</span><span class="chip c-bad" id="cBad">0 gagal</span><span class="chip c-todo" id="cTodo">0 belum</span>
+  <button type="button" id="bPrint">Cetak</button>
+  <button type="button" id="bReset">Reset status</button>
+</div>
+
+<main>
+
+<section id="persiapan">
+  <h2>Persiapan</h2>
+  <p class="sub">H-1 (gladi) dan 60 menit sebelum demo. Centang setiap butir.</p>
+  <div id="prepList"></div>
+  <div class="note">Urutan penting: demokan UC1 CBC (Kasus B) <b>sebelum</b> S1, karena S1 mengubah Kasus B menjadi CAC. Jalankan reset sebelum mulai agar semua angka "sebelum" sesuai naskah.</div>
+</section>
+
+<section id="data">
+  <h2>Data input dan angka yang diharapkan</h2>
+  <p class="sub">Semua data fiktif. Angka dihitung dari rumus spesifikasi (BigDecimal, pembulatan ke rupiah di akhir).</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Kasus</th><th>PKS</th><th>NIK</th><th>Nama</th><th>Plafond</th><th>Tenor</th><th>Margin</th><th>Nilai penjaminan</th><th>IJK</th><th>Hasil</th></tr></thead>
+    <tbody>
+      <tr><td><b>A</b></td><td>PKS-001</td><td class="num">3273011505850001</td><td>Ahmad Fauzi</td><td class="num">Rp 300.000.000</td><td>24</td><td>10%</td><td class="num">Rp 225.000.000</td><td class="num">Rp 4.836.520<br><small>(service charge Rp 4.896.520)</small></td><td>CAC, langsung disetujui</td></tr>
+      <tr><td><b>B</b></td><td>PKS-001</td><td class="num">3273012003900002</td><td>Siti Rahmawati</td><td class="num">Rp 1.200.000.000</td><td>36</td><td>10%</td><td class="num">Rp 900.000.000</td><td class="num">Rp 29.091.373</td><td>CBC: Checker → Kacab → Kawil</td></tr>
+      <tr><td><b>C</b></td><td>PKS-001</td><td class="num">3273010101800009</td><td>Budi Santoso</td><td class="num">Rp 100.000.000</td><td>12</td><td>10%</td><td>–</td><td>–</td><td>DITOLAK_SISTEM (R05, SHS belum lunas)</td></tr>
+      <tr><td><b>D</b></td><td>PKS-002</td><td class="num">3273010607880003</td><td>CV Berkah Konstruksi</td><td class="num">Rp 300.000.000</td><td>12</td><td>–</td><td class="num">Rp 300.000.000</td><td class="num">Rp 3.600.000<br><small>(PLAFOND, 1,2%)</small></td><td>CBC: 2 level; setelah S2 → 3 level</td></tr>
+      <tr><td><b>Klaim</b></td><td colspan="3">Sertifikat migrasi <span class="num">SK/JKT/202411/000101</span> (Rahmat Hidayat)</td><td class="num">Outstanding Rp 240.000.000</td><td colspan="2">Kolek 2 → gagal K03<br>Kolek 3, 95 hari → lulus</td><td colspan="2" class="num">Nilai disetujui Rp 180.000.000<br><small>min(240 jt × 75%, Rp 225 jt)</small></td><td>Pemrakarsa → Pemutus Cabang</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="box"><h3>Setelah S1 (tarif 1,25%, batas CAC 1,5 M)</h3>
+      Kasus A: IJK <b class="num">Rp 4.030.434</b> (sebelumnya Rp 4.836.520)<br>
+      Kasus B: <b>CAC</b>, IJK <b class="num">Rp 24.242.811</b> (sebelumnya CBC, Rp 29.091.373)</div>
+    <div class="box"><h3>Data ODS untuk NIK 3273011505850001</h3>
+      <b>ods_jpas</b>: Pembiayaan Modal Kerja Syariah · SK/JKT/202301/000077 · outstanding Rp 85.000.000 · kolek 1 · EX_JPAS<br>
+      <b>ods_jamsyar</b>: Kafalah Pembiayaan Mikro · JSR/KFL/2022/008812 · outstanding Rp 25.000.000 · kolek 1 · EX_JSR</div>
+  </div>
+</section>
+
+<section id="alur">
+  <h2>Alur 2 jam</h2>
+  <p class="sub">Baris yang sedang berjalan disorot saat timer aktif. Presenter: narasi · Operator: klik.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Menit</th><th>Segmen</th><th>Yang ditunjukkan</th><th>Pesan kunci</th></tr></thead>
+    <tbody id="agenda"></tbody>
+  </table></div>
+</section>
+
+<div id="tests"></div>
+
+<section id="masalah">
+  <h2>Jika ada masalah</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Gejala</th><th>Tindakan cepat</th></tr></thead>
+    <tbody>
+      <tr><td>Layanan tidak merespons</td><td><code>oc rollout restart deploy/&lt;service&gt; -n onekafalah-demo</code> (±60 detik) sambil lanjut narasi arsitektur</td></tr>
+      <tr><td>Approve koneksi terkunci padahal uji sukses</td><td>Uji Koneksi lagi (hasil uji berlaku terbatas), lalu approve</td></tr>
+      <tr><td>PDF gagal tampil</td><td>Tunjukkan PDF hasil gladi dari folder <code>demo-assets/</code></td></tr>
+      <tr><td>Kafka Console kosong</td><td>Tunjukkan layar Monitor → Event FAH (dari tabel outbox)</td></tr>
+      <tr><td>Data berantakan</td><td><code>OCP_NS=onekafalah-demo bash scripts/reset-demo.sh</code> (±5 detik), ulangi segmen</td></tr>
+      <tr><td>Laptop bermasalah</td><td>Pindah ke laptop kedua (cukup browser + bookmark)</td></tr>
+      <tr><td>Jaringan ke cluster putus</td><td>Hotspot HP; bila tetap gagal, putar video segmen terkait</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="qa">
+  <h2>Antisipasi tanya jawab</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Pertanyaan</th><th>Jawaban</th></tr></thead>
+    <tbody>
+      <tr><td>Perubahan konfigurasi berlaku untuk transaksi lama?</td><td>Tidak. Permohonan menyimpan versi PKS-nya, sertifikat menyimpan snapshot parameter klaim, dan level persetujuan dikunci saat proses dimulai.</td></tr>
+      <tr><td>Bisa dijadwalkan berlaku tanggal tertentu?</td><td>Field "berlaku mulai" sudah ada. Di POC aktif saat approve; di produksi aktivasi terjadwal per tanggal efektif.</td></tr>
+      <tr><td>Bagaimana jika butuh aturan baru, bukan hanya parameter?</td><td>Aturan R01–R06 membaca parameter PKS. Jenis aturan baru ditambahkan sebagai rule Drools dan dirilis lewat pipeline tanpa mengubah layanan lain; itu bukan konfigurasi di layar.</td></tr>
+      <tr><td>Jika konfigurasi baru ternyata salah?</td><td>Koneksi tidak bisa di-approve tanpa uji sukses. Untuk kembali, buat draft baru dengan nilai lama lalu approve; riwayat versi tetap tersimpan.</td></tr>
+      <tr><td>Siapa yang boleh mengubah dan bagaimana jejaknya?</td><td>Berbasis peran, maker-checker (pembuat ≠ penyetuju), audit trail sebelum/sesudah, dan event <code>config.changed</code> ke layanan lain.</td></tr>
+      <tr><td>Apakah ini sama dengan stack produksi?</td><td>Ya: Java 21/Spring Boot 4, React, PostgreSQL, Kafka, Flowable, Drools, JasperReports, berjalan di OpenShift (Proposal Teknis Bab 9).</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>PT Platinumetrix Global Inovasi · Dokumen kerja internal demo POC · data dummy fiktif</footer>
+</main>
+
+<script>
+(function(){
+  var PREP=[
+    'oc login dengan token baru; <code>oc get pods -n onekafalah-demo</code> → semua Ready',
+    'Gladi H-1: <code>OCP_NS=onekafalah-demo bash scripts/smoke-test.sh</code> hijau',
+    '60 menit sebelum: <code>OCP_NS=onekafalah-demo bash scripts/reset-demo.sh</code> (konfigurasi seed: CAC ≤ 500 jt, Kawil &gt; 750 jt, IFG_ID=/a, ODS=ods_jpas, FAH=fah.jurnal.v1)',
+    'Akses Route demo dari lokasi demo teruji; zoom browser 110%; notifikasi OS mati',
+    'Chrome (internal): dua jendela berdampingan untuk admin.konfig dan approver.konfig; Edge/Incognito untuk mitra.bsn',
+    'Tab tetap: portal, Kafka Console (topic fah.jurnal.v1, sertifikat.terbit, config.changed), Swagger originasi, OpenShift console → Topology dan Pods',
+    'Bukti tanpa restart: catat nama pod, umur, dan Restarts = 0 sebelum segmen konfigurasi',
+    'Video cadangan per segmen dan PDF hasil gladi di folder demo-assets/; laptop kedua siap'
+  ];
+  var AGENDA=[
+    [0,25,'Pembukaan & arsitektur','Pemahaman kebutuhan, Usulan Solusi Arsitektur (diagram A3), OpenShift Topology','Stack POC = stack produksi, berjalan di OpenShift'],
+    [25,35,'UC1 – CAC','Kasus A dari Portal Mitra, preview IJK, submit','Diputus sistem berdasarkan parameter PKS'],
+    [35,42,'UC1 – IJK & sertifikat','Bayar tagihan, PDF sertifikat, jurnal di Kafka','Jurnal siap dikonsumsi FAH'],
+    [42,50,'UC1 – CBC','Kasus B, persetujuan Checker → Kacab → Kawil','Persetujuan berjenjang sesuai matriks'],
+    [50,58,'S1 – Parameter PKS','Draft PKS-001 v2, maker-checker, diff, preview ulang Kasus B','Hasil berubah tanpa ubah kode'],
+    [58,65,'S2 – Matriks kewenangan','Ambang Kawil 750 jt → 150 jt, Kasus D','Alur persetujuan ikut berubah'],
+    [65,80,'UC2 – Klaim','Validasi K01–K06, persetujuan, SK Klaim PDF, UTANG_KLAIM','Validasi otomatis dari parameter'],
+    [80,92,'S3 – Endpoint IFG ID','Uji gagal → approve terkunci → /b → uji sukses → CIF-B','Integrasi berpindah tanpa restart'],
+    [92,100,'S4 – Sumber data ODS','ods_jpas → ods_jamsyar di halaman Cek Data Existing','Dasar cut-over migrasi JPAS–Jamsyar'],
+    [100,120,'Penutup & tanya jawab','Audit trail, Pods tanpa restart, opsional FAH_TOPIC v2 dan Kasus C','Ringkas S1–S4']
+  ];
+  // [id, judul, waktu, peran, langkah[[aksi, input, harapan]], narasi]
+  var T=[
+    ['T1','UC1 – Permohonan CAC (Kasus A)','25–35','mitra.bsn',[
+      ['Login di Edge/Incognito sebagai <span class="who">mitra.bsn</span>, buka Permohonan Baru','–','Menu Mitra hanya Permohonan Baru dan Daftar Permohonan'],
+      ['Isi data Kasus A','PKS-001 · NIK 3273011505850001 · Ahmad Fauzi · plafond 300.000.000 · tenor 24 · margin 10%','Preview: nilai penjaminan <b>Rp 225.000.000</b>, IJK <b>Rp 4.836.520</b>, service charge <b>Rp 4.896.520</b>, jenis <b>CAC</b>'],
+      ['Ajukan','–','Status <b>DISETUJUI (CAC)</b>; R01–R06 lulus; CIF <b>CIF-A-…</b> (IFG ID A)'],
+      ['Buka detail permohonan','–','Checklist rules hijau, CIF dan sumbernya, nomor PRM/JKT/2026/…']
+    ],'Pengajuan dalam batas CAC <b>diputus sistem</b> berdasarkan parameter PKS, tanpa antrean manual. CIF diambil dari IFG ID.'],
+    ['T2','UC1 – Tagihan IJK dan Sertifikat Kafalah','35–42','maker.jkt',[
+      ['Ganti pengguna ke <span class="who">maker.jkt</span>, buka Tagihan IJK','–','Tagihan Kasus A <b>BELUM_BAYAR</b>, total <b>Rp 4.896.520</b>'],
+      ['Konfirmasi Bayar (simulasi IFG Pay)','–','Status <b>LUNAS</b>; sertifikat terbit <b>SK/JKT/202612/000001</b>'],
+      ['Buka PDF sertifikat','–','Judul SERTIFIKAT KAFALAH, nomor, Ahmad Fauzi, nilai penjaminan Rp 225.000.000, IJK, catatan POC'],
+      ['Kafka Console','topic fah.jurnal.v1 dan sertifikat.terbit','Jurnal <b>PIUTANG_IJK</b> dan <b>PENERIMAAN_IJK</b>; event sertifikat dengan nomor di atas']
+    ],'Pembayaran memicu penerbitan sertifikat otomatis, dan setiap kejadian akuntansi dikirim sebagai event jurnal ke FAH.'],
+    ['T3','UC1 – Permohonan CBC berjenjang (Kasus B)','42–50','maker.jkt → checker.jkt → kacab.jkt → kawil.jabar',[
+      ['Isi data Kasus B','PKS-001 · NIK 3273012003900002 · Siti Rahmawati · 1.200.000.000 · 36 · 10%','Preview: nilai penjaminan <b>Rp 900.000.000</b>, IJK <b>Rp 29.091.373</b>, jenis <b>CBC</b>'],
+      ['Ajukan','–','Status <b>MENUNGGU_PERSETUJUAN</b>; timeline 3 level'],
+      ['<span class="who">checker.jkt</span> → Inbox → Setuju (dengan catatan)','–','Tugas pindah ke Kepala Cabang; badge tugas berkurang'],
+      ['<span class="who">kacab.jkt</span> → Setuju','–','Tugas pindah ke Kepala Wilayah'],
+      ['<span class="who">kawil.jabar</span> → Setuju','–','Status <b>DISETUJUI</b>; tagihan IJK terbentuk'],
+      ['Monitor → Audit Trail','–','Tiga keputusan tercatat: siapa, kapan, catatan']
+    ],'Nilai penjaminan 900 jt melewati ambang Kepala Wilayah, sehingga sistem menyusun <b>tiga level</b> sesuai matriks kewenangan.'],
+    ['T4','S1 – Konfigurasi parameter PKS','50–58','admin.konfig → approver.konfig',[
+      ['Catat kondisi sebelum: preview Kasus B','–','CBC, IJK Rp 29.091.373'],
+      ['<span class="who">admin.konfig</span>: Konfigurasi → PKS-001 → buat draft v2','Tarif 1,5% → <b>1,25%</b> · batas plafon CAC 500 jt → <b>1,5 M</b>','Draft tersimpan; submit → status menunggu persetujuan'],
+      ['Coba approve dengan <span class="who">admin.konfig</span> sendiri','–','<b>Ditolak</b>: pembuat draft tidak boleh menyetujui'],
+      ['<span class="who">approver.konfig</span>: inbox konfigurasi → lihat diff → Approve','–','Diff sebelum/sesudah terlihat; PKS-001 v2 AKTIF, v1 NONAKTIF; event <b>config.changed</b> di Kafka'],
+      ['Preview ulang Kasus B','Data Kasus B yang sama','<b>CAC</b>, IJK <b>Rp 24.242.811</b>'],
+      ['Preview ulang Kasus A','Data Kasus A yang sama','IJK <b>Rp 4.030.434</b>']
+    ],'Tarif dan batas kewenangan berubah lewat layar dengan maker-checker, <b>tanpa ubah kode</b>. Permohonan yang sudah masuk tetap memakai versi 1.'],
+    ['T5','S2 – Konfigurasi matriks kewenangan','58–65','admin.konfig → approver.konfig → maker.jkt',[
+      ['Narasikan kondisi sebelum','Kasus D (300 jt)','Seharusnya 2 level: Checker → Kepala Cabang'],
+      ['<span class="who">admin.konfig</span>: Matriks → PENJAMINAN level 3 KEPALA_WILAYAH','nilai_min 750.000.000 → <b>150.000.000</b>','Draft tersimpan, submit'],
+      ['<span class="who">approver.konfig</span>: lihat diff → Approve','–','Matriks aktif baru; event config.changed'],
+      ['Ajukan Kasus D','PKS-002 · NIK 3273010607880003 · CV Berkah Konstruksi · 300.000.000 · 12','Preview: nilai penjaminan <b>Rp 300.000.000</b>, IJK <b>Rp 3.600.000</b>, CBC'],
+      ['Buka timeline Kasus D','–','<b>3 level</b>: Checker → Kepala Cabang → <b>Kepala Wilayah</b>']
+    ],'Alur persetujuan mengikuti matriks yang berlaku. Proses yang sedang berjalan tidak terpengaruh karena level dihitung saat proses dimulai.'],
+    ['T6','UC2 – Klaim atas sertifikat migrasi','65–80','maker.jkt → pemrakarsa.klaim → pemutus.cabang',[
+      ['<span class="who">maker.jkt</span>: Klaim Baru, pilih sertifikat','SK/JKT/202411/000101 (Rahmat Hidayat, migrasi JPAS)','Data sertifikat tampil dari cache sertifikat'],
+      ['Isi data wanprestasi lalu Validasi','Outstanding 240.000.000 · kolektibilitas <b>2</b> · tunggakan 95 hari','<b>K03 merah</b> (minimal kolektibilitas 3)'],
+      ['Ubah kolektibilitas lalu Validasi','Kolektibilitas <b>3</b>','K01–K06 hijau; nilai disetujui <b>Rp 180.000.000</b>'],
+      ['Ajukan → <span class="who">pemrakarsa.klaim</span> Setuju → <span class="who">pemutus.cabang</span> Setuju','–','Status DISETUJUI (2 level, di bawah ambang Pemutus Wilayah 250 jt)'],
+      ['Unduh SK Klaim PDF','–','Nomor <b>SKK/JKT/2026/00001</b>'],
+      ['Kafka Console fah.jurnal.v1','–','Jurnal <b>UTANG_KLAIM</b>']
+    ],'Validasi klaim otomatis dari parameter PKS yang melekat pada sertifikat; nilai disetujui = min(outstanding × coverage, nilai penjaminan).'],
+    ['T7','S3 – Mengganti endpoint integrasi IFG ID','80–92','admin.konfig → approver.konfig → mitra.bsn',[
+      ['Catat kondisi sebelum','Detail permohonan Kasus A','CIF <b>CIF-A-…</b>, sumber IFG ID A'],
+      ['<span class="who">admin.konfig</span>: Connection Registry → IFG_ID → draft URL salah → Uji Koneksi','http://wiremock-ifgid:8080/salah','Uji <b>GAGAL</b>; tombol Approve <b>terkunci</b>'],
+      ['Ganti URL → Uji Koneksi → submit','http://wiremock-ifgid:8080/<b>b</b>','Uji <b>SUKSES</b> dengan latency'],
+      ['<span class="who">approver.konfig</span>: Approve','–','IFG_ID aktif ke /b; event config.changed'],
+      ['Ajukan permohonan baru (data Kasus A)','–','CIF <b>CIF-B-…</b> tanpa restart'],
+      ['Monitor → Log Integrasi','–','Panggilan terbaru ke endpoint /b, dengan status dan latency']
+    ],'Endpoint integrasi berpindah lewat konfigurasi yang diuji dulu sebelum aktif. Konfigurasi yang belum lulus uji tidak bisa diaktifkan.'],
+    ['T8','S4 – Mengganti sumber data ODS','92–100','admin.konfig → approver.konfig',[
+      ['Cek Data Existing','NIK 3273011505850001','Pembiayaan Modal Kerja Syariah · SK/JKT/202301/000077 · Rp 85.000.000 · sumber <b>ods_jpas</b>'],
+      ['Connection Registry → ODS_SOURCE → draft → Uji Koneksi → submit','jdbc:postgresql://postgres:5432/<b>ods_jamsyar</b>','Uji SUKSES (select 1)'],
+      ['<span class="who">approver.konfig</span>: Approve','–','ODS_SOURCE aktif ke ods_jamsyar'],
+      ['Refresh Cek Data Existing','NIK yang sama','Kafalah Pembiayaan Mikro · JSR/KFL/2022/008812 · Rp 25.000.000 · sumber <b>ods_jamsyar</b>']
+    ],'Sumber data dialihkan lewat konfigurasi yang tercatat, bukan deployment. Mekanisme yang sama dipakai untuk <b>cut-over migrasi JPAS–Jamsyar</b>.'],
+    ['T9','Penutup – bukti dan opsional','100–120','approver.konfig / operator',[
+      ['Monitor → Audit Trail','–','S1–S4 tercatat: siapa, kapan, nilai sebelum/sesudah'],
+      ['OpenShift console → Pods','–','Nama pod sama, <b>Restarts = 0</b> seperti sebelum segmen konfigurasi'],
+      ['Kafka Console topic config.changed','–','Satu event per approve (S1, S2, S3, S4)'],
+      ['Opsional: FAH_TOPIC → fah.jurnal.v2, lalu bayar satu tagihan','–','Jurnal muncul di topic <b>fah.jurnal.v2</b>'],
+      ['Opsional: Kasus C','PKS-001 · NIK 3273010101800009 · Budi Santoso · 100.000.000 · 12','<b>DITOLAK_SISTEM</b>, R05 merah (SHS belum lunas)']
+    ],'Empat lapisan yang dapat dikonfigurasi: <b>parameter bisnis, alur persetujuan, integrasi, dan sumber data</b>; semuanya dengan maker-checker, audit trail, dan tanpa restart.']
+  ];
+
+  var KEY='okp-demo-uji-v1', S={};
+  try{ S=JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ S={}; }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} count(); }
+
+  var prep=document.getElementById('prepList');
+  PREP.forEach(function(txt,i){
+    var id='p'+i, row=document.createElement('label'); row.className='chk';
+    var cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!!S[id];
+    cb.addEventListener('change',function(){ S[id]=cb.checked; save(); });
+    var sp=document.createElement('span'); sp.innerHTML=txt;
+    row.appendChild(cb); row.appendChild(sp); prep.appendChild(row);
+  });
+
+  var ag=document.getElementById('agenda');
+  AGENDA.forEach(function(a,i){
+    var tr=document.createElement('tr'); tr.id='ag'+i;
+    tr.innerHTML='<td class="num">'+a[0]+'–'+a[1]+'</td><td><b>'+a[2]+'</b></td><td>'+a[3]+'</td><td>'+a[4]+'</td>';
+    ag.appendChild(tr);
+  });
+
+  var host=document.getElementById('tests');
+  T.forEach(function(t){
+    var sec=document.createElement('section'); sec.id=t[0];
+    sec.innerHTML='<h2>'+t[1]+'<span class="t">menit '+t[2]+'</span></h2><p class="sub">Peran: <span class="who">'+t[3]+'</span></p>';
+    var wrap=document.createElement('div'); wrap.className='scroll';
+    var tb=document.createElement('table');
+    tb.innerHTML='<thead><tr><th style="width:36px">#</th><th>Aksi</th><th>Input</th><th>Hasil yang diharapkan</th><th style="width:150px">Status</th><th style="width:180px">Catatan</th></tr></thead>';
+    var body=document.createElement('tbody');
+    t[4].forEach(function(s,j){
+      var id=t[0]+'-'+(j+1), tr=document.createElement('tr'); tr.dataset.id=id;
+      tr.innerHTML='<td class="num">'+(j+1)+'</td><td>'+s[0]+'</td><td class="num" style="white-space:normal">'+s[1]+'</td><td class="exp">'+s[2]+'</td>';
+      var st=document.createElement('td'), box=document.createElement('div'); box.className='st';
+      var ok=document.createElement('button'); ok.type='button'; ok.textContent='Lulus'; ok.setAttribute('aria-label','Langkah '+id+' lulus');
+      var bad=document.createElement('button'); bad.type='button'; bad.textContent='Gagal'; bad.setAttribute('aria-label','Langkah '+id+' gagal');
+      function paint(){ var v=(S[id]||{}).s; tr.className=v==='ok'?'pass':v==='bad'?'fail':''; ok.className=v==='ok'?'on-ok':''; bad.className=v==='bad'?'on-bad':''; }
+      ok.addEventListener('click',function(){ S[id]=S[id]||{}; S[id].s=S[id].s==='ok'?'':'ok'; paint(); save(); });
+      bad.addEventListener('click',function(){ S[id]=S[id]||{}; S[id].s=S[id].s==='bad'?'':'bad'; paint(); save(); });
+      box.appendChild(ok); box.appendChild(bad); st.appendChild(box); tr.appendChild(st);
+      var nt=document.createElement('td'), inp=document.createElement('input'); inp.type='text'; inp.placeholder='catatan'; inp.setAttribute('aria-label','Catatan langkah '+id);
+      inp.value=(S[id]||{}).n||''; inp.addEventListener('input',function(){ S[id]=S[id]||{}; S[id].n=inp.value; save(); });
+      nt.appendChild(inp); tr.appendChild(nt); body.appendChild(tr); paint();
+    });
+    tb.appendChild(body); wrap.appendChild(tb); sec.appendChild(wrap);
+    var say=document.createElement('div'); say.className='say'; say.innerHTML='<b>Narasi:</b> '+t[5]; sec.appendChild(say);
+    host.appendChild(sec);
+  });
+
+  function count(){
+    var ok=0,bad=0,total=0;
+    T.forEach(function(t){ t[4].forEach(function(_,j){ total++; var v=(S[t[0]+'-'+(j+1)]||{}).s; if(v==='ok')ok++; else if(v==='bad')bad++; }); });
+    document.getElementById('cOk').textContent=ok+' lulus';
+    document.getElementById('cBad').textContent=bad+' gagal';
+    document.getElementById('cTodo').textContent=(total-ok-bad)+' belum';
+  }
+  count();
+
+  document.getElementById('bReset').addEventListener('click',function(){
+    if(!confirm('Hapus semua status, centang, dan catatan?')) return;
+    S={}; save(); location.reload();
+  });
+  document.getElementById('bPrint').addEventListener('click',function(){ window.print(); });
+
+  var tick=null, el=document.getElementById('timer');
+  function render(){
+    if(!S._start){ el.textContent='00:00'; return; }
+    var sec=Math.floor((Date.now()-S._start)/1000), m=Math.floor(sec/60);
+    el.textContent=String(m).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+    AGENDA.forEach(function(a,i){ var r=document.getElementById('ag'+i); if(r) r.className=(m>=a[0]&&m<a[1])?'now':''; });
+  }
+  document.getElementById('tStart').addEventListener('click',function(){
+    if(!S._start || confirm('Mulai ulang timer dari 00:00?')){ S._start=Date.now(); save(); }
+    if(!tick) tick=setInterval(render,1000); render();
+  });
+  document.getElementById('tStop').addEventListener('click',function(){
+    clearInterval(tick); tick=null; delete S._start; save(); render();
+    AGENDA.forEach(function(_,i){ var r=document.getElementById('ag'+i); if(r) r.className=''; });
+  });
+  if(S._start){ tick=setInterval(render,1000); } render();
+})();
+</script>
+</body>
+</html>

@@ -111,9 +111,18 @@ Client IFG ID membaca `url`, `timeoutMs`, `retry` (= jumlah ulang setelah percob
 | POST | `/api/ijk/hitung` | Stateless. Body di bawah |
 | GET | `/api/tagihan-ijk?status=` | Daftar tagihan |
 | POST | `/api/tagihan-ijk/{id}/bayar` | Simulasi IFG Pay → LUNAS → terbitkan sertifikat. Respons `{ tagihanId, status, referensiBayar, nomorSertifikat }`; 404 bila tidak ada, 409 bila sudah `LUNAS` |
-| GET | `/api/sertifikat` / `/api/sertifikat/{nomor}` | Daftar / detail (`nomor` URL-encoded) |
-| GET | `/api/sertifikat/{nomor}/pdf` | PDF Sertifikat Kafalah |
+| GET | `/api/sertifikat?nik=` | Daftar (terbaru dulu; `nik` opsional). Item = objek detail |
+| GET | `/api/sertifikat/detail?nomor=` / `/api/sertifikat/{id}` | Detail lewat nomor (query) atau `id` numerik; 404 bila tidak ada |
+| GET | `/api/sertifikat/pdf?nomor=` / `/api/sertifikat/{id}/pdf` | PDF Sertifikat Kafalah (`application/pdf`, `inline`), dirender saat diminta |
 | GET | `/api/outbox` | Event yang sudah dipublikasikan (untuk layar monitor) |
+
+Nomor sertifikat berisi `/` (mis. `SK/JKT/202612/000001`) sehingga **tidak pernah** dilewatkan sebagai segmen path:
+Tomcat menolak `%2F` (400) dan nginx men-decode-nya. Pakai `?nomor=` (URL-encoded) atau `id`.
+Detail sertifikat: `{ id, nomor, permohonanId, nomorPermohonan, pksId, pksVersi, nomorPks, namaMitra, kodeCabang,
+asalData, nik, nama, cif, plafond, coverage, nilaiPenjaminan, tenorBulan, tanggalMulai, tanggalAkhir, ijk, statusIjk,
+status, klaimParams, diterbitkanPada }` (`nama` = nama terjamin, `namaMitra` = makful lahu).
+Nomor terbit dari `formatNomorSertifikat` PKS (token `{CABANG} {YYYY} {MM} {SEQn}`); urutan per prefix hasil resolve
+(mis. `SK/JKT/202612/`) di tabel `nomor_urut`.
 
 `/api/ijk/hitung` request/response:
 ```json
@@ -147,6 +156,34 @@ Request klaim:
 { "nomorSertifikat": "SK/JKT/202411/000101", "kolektibilitas": 3, "hariTunggakan": 95,
   "tanggalWanprestasi": "2026-12-03", "outstandingPokok": 240000000, "nilaiDiajukan": 180000000 }
 ```
+
+`GET /api/sertifikat-ref`: tanpa parameter = semua (terbaru dulu); `nomor` (URL-encoded, berisi `/`) dan/atau `nik`
+menyaring. Item: `{ nomor, nik, nama, kodeCabang, asalData, nilaiPenjaminan, coverage, tanggalMulai, tanggalAkhir,
+statusIjk, status, klaimParams, diperbaruiPada }` (`nama` = nama terjamin; `status` `AKTIF`/`KLAIM`). Diisi dari
+`sertifikat.terbit` (idempoten per `eventId`; nomor yang sudah ada tidak ditimpa) + seed `SK/JKT/202411/000101`.
+
+`POST /api/klaim/validasi`: 404 bila sertifikat tidak ada di `sertifikat-ref`, 400 bila body tidak valid
+(`kolektibilitas` 1–5, `hariTunggakan` ≥ 0, `outstandingPokok`/`nilaiDiajukan` > 0). Ambang K03–K05 dari
+`klaimParams` sertifikat; tanggal pengajuan = hari ini (WIB). `checklist` selalu K01–K06 urut kode;
+`nilaiDisetujui` = `nilaiDiajukan` (dibulatkan ke rupiah) bila semua lulus, selain itu `null`.
+
+`POST /api/klaim` → 201, objek klaim: `{ id, nomor, nomorSertifikat, status, kolektibilitas, hariTunggakan,
+tanggalWanprestasi, outstandingPokok, nilaiDiajukan, nilaiDisetujui, nomorSk, checklist, riwayatPersetujuan[{level,
+jabatan, keputusan, catatan, diputusOleh, diputusPada}], dibuatOleh, dibuatPada }` (sama untuk `GET /api/klaim` dan
+`/{id}`). Nomor klaim `KLM/{CABANG}/{YYYY}/{SEQ5}` (`onekafalah.klaim.format-nomor`, bukan parameter PKS). Gagal
+validasi → disimpan `DITOLAK_SISTEM` tanpa proses; lulus → `MENUNGGU_PERSETUJUAN`, level dari
+`GET originasi /api/matriks/levels?proses=KLAIM&nilai={nilaiDisetujui}` (cache, dibuang saat `config.changed` MATRIKS).
+401 tanpa `X-User`; 409 bila sertifikat sudah punya klaim `MENUNGGU_PERSETUJUAN`; 503 bila matriks tidak terbaca
+(tidak ada yang tersimpan).
+`GET /api/tugas` (klaim) item: `{ taskId, klaimId, nomorKlaim, level, jabatan, nilaiKlaim, dibuatPada }`; tanpa `role`
+dipakai role pertama dari `X-Roles`. `POST /api/tugas/{taskId}/selesai` body `{ "keputusan": "SETUJU|TOLAK",
+"catatan": "..." }` → `{ taskId, klaimId, nomorKlaim, level, jabatan, keputusan, statusKlaim, prosesSelesai, nomorSk }`;
+403 bila role ≠ `jabatan` tugas, 400 bila `TOLAK` tanpa catatan, 404 bila tugas tidak ada, 409 bila klaim tidak
+`MENUNGGU_PERSETUJUAN`. Disetujui di level terakhir → `DISETUJUI`, nomor SK dari `formatNomorSkKlaim` snapshot
+sertifikat (urutan per prefix di `nomor_urut`), `sertifikat-ref` → `KLAIM`, jurnal `UTANG_KLAIM` (referensi = nomor
+klaim, jumlah = `nilaiDisetujui`) ke topic FAH aktif. Setiap pengajuan/keputusan menulis `audit_trail`.
+`GET /api/klaim/{id}/sk-pdf` → `application/pdf` (`inline`), dirender saat diminta; 409 bila klaim belum `DISETUJUI`.
+`GET /api/outbox` (klaim) → 100 event `TERKIRIM` terbaru: envelope §4 + `topic` Kafka sebenarnya.
 
 ## 4. Event Kafka
 Envelope semua event:
@@ -192,10 +229,3 @@ Mapping COA (dummy, di `application.yml` masing-masing):
 ## 6. Admin (hanya profil `docker`/`demo`)
 `POST /api/admin/reset-demo` di ketiga service: hapus data transaksi dan process instance Flowable, kembalikan
 konfigurasi ke seed (originasi), lalu terbitkan `config.changed`. Dipakai `scripts/reset-demo.sh`.
-
-Tambahan A6 (originasi): butuh role `ADMIN_KONFIGURASI` (selain itu 403; `scripts/reset-demo.sh` sudah mengirimnya);
-di luar profil `docker`/`demo` → 404. Respons `{ permohonanDihapus, prosesFlowableDihapus, configChanged: ["PKS:1", …] }`.
-Semua tabel originasi dikosongkan lalu diisi ulang dari `V2__seed.sql` (PKS, matriks, Connection Registry = versi 1;
-draft, audit, integration log, outbox, penomoran kosong; satu baris audit `RESET_DEMO`). `config.changed` diterbitkan
-untuk setiap PKS, proses matriks, dan kode koneksi. `permohonan.id` **tidak** diulang dari 1 (sequence dilanjutkan) agar
-tidak bertabrakan dengan data di service lain; nomor `PRM/...` mulai lagi dari `000001`.

@@ -1,0 +1,72 @@
+package id.co.pgi.onekafalah.klaim.rules;
+
+// Rules validasi klaim (docs/01 §5.4). Ambang K03–K05 dibaca dari KlaimParams = snapshot PKS di sertifikat
+// (versi saat terbit), bukan PKS terkini – tidak ada angka di sini. Setiap rule menulis satu HasilRule.
+
+import id.co.pgi.onekafalah.klaim.domain.klaim.KlaimFakta;
+import id.co.pgi.onekafalah.klaim.domain.klaim.KlaimParams;
+import id.co.pgi.onekafalah.klaim.domain.klaim.KeputusanKlaim;
+import id.co.pgi.onekafalah.klaim.domain.klaim.Rupiah;
+
+rule "K01 Sertifikat aktif"
+when
+    $f : KlaimFakta()
+    $k : KeputusanKlaim()
+then
+    boolean ok = "AKTIF".equals($f.getStatusSertifikat());
+    $k.tambah("K01", ok, ok ? "Sertifikat berstatus AKTIF" : "Sertifikat berstatus " + $f.getStatusSertifikat() + ", bukan AKTIF");
+end
+
+rule "K02 IJK lunas"
+when
+    $f : KlaimFakta()
+    $k : KeputusanKlaim()
+then
+    boolean ok = "LUNAS".equals($f.getStatusIjk());
+    $k.tambah("K02", ok, ok ? "IJK sudah LUNAS" : "IJK belum lunas (" + $f.getStatusIjk() + ")");
+end
+
+rule "K03 Kolektibilitas minimal"
+when
+    $f : KlaimFakta()
+    $p : KlaimParams()
+    $k : KeputusanKlaim()
+then
+    boolean ok = $f.getKolektibilitas() >= $p.minKolektibilitasKlaim();
+    $k.tambah("K03", ok, "Kolektibilitas " + $f.getKolektibilitas() + (ok ? " ≥ " : " < ") + "minimal " + $p.minKolektibilitasKlaim());
+end
+
+rule "K04 Hari tunggakan minimal"
+when
+    $f : KlaimFakta()
+    $p : KlaimParams()
+    $k : KeputusanKlaim()
+then
+    boolean ok = $f.getHariTunggakan() >= $p.minHariTunggakanKlaim();
+    $k.tambah("K04", ok, "Hari tunggakan " + $f.getHariTunggakan() + (ok ? " ≥ " : " < ") + "minimal " + $p.minHariTunggakanKlaim() + " hari");
+end
+
+rule "K05 Belum daluwarsa"
+when
+    $f : KlaimFakta()
+    $p : KlaimParams()
+    $k : KeputusanKlaim()
+then
+    long hari = $f.getHariSejakWanprestasi();
+    boolean ok = hari >= 0 && hari <= $p.daluwarsaKlaimHari();
+    $k.tambah("K05", ok, hari < 0
+        ? "Tanggal wanprestasi " + $f.getTanggalWanprestasi() + " setelah tanggal pengajuan"
+        : "Diajukan " + hari + " hari sejak wanprestasi " + (ok ? "≤" : ">") + " batas daluwarsa " + $p.daluwarsaKlaimHari() + " hari");
+end
+
+rule "K06 Nilai klaim dalam batas"
+when
+    $f : KlaimFakta()
+    $k : KeputusanKlaim()
+then
+    java.math.BigDecimal batas = $f.getBatasNilaiKlaim();
+    boolean ok = $f.getNilaiDiajukan().compareTo(batas) <= 0;
+    $k.tambah("K06", ok, "Nilai klaim " + Rupiah.format($f.getNilaiDiajukan()) + (ok ? " ≤ " : " > ")
+        + "batas " + Rupiah.format(batas) + " = min(outstanding × coverage, nilai penjaminan)");
+    $k.setNilaiDisetujui(ok ? $f.getNilaiDiajukan().setScale(0, java.math.RoundingMode.HALF_UP) : null);
+end

@@ -19,6 +19,11 @@
 		<java.version>21</java.version>
 		<!-- springdoc 3.x = Boot 4 (2.x hanya untuk Boot 3). 3.2.1 dibangun di atas Boot 4.2.0. -->
 		<springdoc.version>3.2.1</springdoc.version>
+		<!-- JasperReports 7 (LGPL): JRXML format 7, ekspor PDF dan font terpisah. Cek Maven Central sebelum menaikkan. -->
+		<jasperreports.version>7.1.1</jasperreports.version>
+		<!-- jasperreports-pdf 7.1.x menunjuk fork openpdf 1.3.43.jaspersoft.2 yang tidak ada di Maven Central:
+		     diganti OpenPDF upstream versi yang sama (LGPL/MPL). Dibuktikan oleh SertifikatPdfRendererTest. -->
+		<openpdf.version>1.3.43</openpdf.version>
 	</properties>
 
 	<dependencies>
@@ -55,6 +60,39 @@
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>${springdoc.version}</version>
+		</dependency>
+		<!-- PDF Sertifikat Kafalah: template dikompilasi sekali saat startup (ecj dari jasperreports-jdt, karena image
+		     JRE tidak punya javax.tools), font DejaVu dari font extension agar render sama di pod OpenShift. -->
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports</artifactId>
+			<version>${jasperreports.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-pdf</artifactId>
+			<version>${jasperreports.version}</version>
+			<exclusions>
+				<exclusion>
+					<groupId>com.github.librepdf</groupId>
+					<artifactId>openpdf</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>com.github.librepdf</groupId>
+			<artifactId>openpdf</artifactId>
+			<version>${openpdf.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-fonts</artifactId>
+			<version>${jasperreports.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>net.sf.jasperreports</groupId>
+			<artifactId>jasperreports-jdt</artifactId>
+			<version>${jasperreports.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>

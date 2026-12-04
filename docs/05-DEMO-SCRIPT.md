@@ -1,6 +1,7 @@
 # 05 – Naskah Demo (Selasa 8 Des 2026, ± 2 jam)
 
-Selaras dengan Proposal Teknis Bab 13. Presenter: Andhika (narasi), operator: 1 developer (klik). Dua browser:
+Selaras dengan Proposal Teknis Bab 13. Versi interaktif untuk gladi dan hari H (checklist, status Lulus/Gagal per langkah,
+timer per segmen): `docs/demo/naskah-demo.html` – buka langsung di browser. Presenter: Andhika (narasi), operator: 1 developer (klik). Dua browser:
 **Chrome** (internal) dan **Edge/Incognito** (Portal Mitra). Semua di project OpenShift `onekafalah-demo`. Tab tetap:
 portal, Kafka Console, Swagger originasi, OpenShift console → Topology `onekafalah-demo`.
 
@@ -15,11 +16,25 @@ portal, Kafka Console, Swagger originasi, OpenShift console → Topology `onekaf
 ## Data input
 | Kasus | PKS | NIK | Nama | Plafond | Tenor | Margin | Harapan |
 |---|---|---|---|---|---|---|---|
-| A – CAC | PKS-001 | 3273011505850001 | Ahmad Fauzi | 300.000.000 | 24 | 10% | CAC, IJK 4.836.520, langsung disetujui |
-| B – CBC | PKS-001 | 3273012003900002 | Siti Rahmawati | 1.200.000.000 | 36 | 10% | CBC, nilai 900 jt → checker, kacab, kawil |
+| A – CAC | PKS-001 | 3273011505850001 | Ahmad Fauzi | 300.000.000 | 24 | 10% | CAC, nilai 225 jt, IJK 4.836.520, service charge 4.896.520, langsung disetujui |
+| B – CBC | PKS-001 | 3273012003900002 | Siti Rahmawati | 1.200.000.000 | 36 | 10% | CBC, nilai 900 jt, IJK 29.091.373 → checker, kacab, kawil |
 | C – ditolak | PKS-001 | 3273010101800009 | Budi Santoso | 100.000.000 | 12 | 10% | Ditolak R05 (SHS belum lunas) |
-| D – NCF | PKS-002 | 3273010607880003 | CV Berkah Konstruksi | 300.000.000 | 12 | – | CBC (PKS-002 hanya CBC), nilai 300 jt → checker, kacab |
+| D – NCF | PKS-002 | 3273010607880003 | CV Berkah Konstruksi | 300.000.000 | 12 | – | CBC (PKS-002 hanya CBC), nilai 300 jt, IJK 3.600.000 (PLAFOND 1,2%) → checker, kacab |
 | Klaim | – | – | sertifikat `SK/JKT/202411/000101` | outstanding 240 jt | – | – | Kolek 2 → gagal K03; kolek 3, 95 hari → lulus, nilai 180 jt |
+
+## Kertas contekan konfigurasi (S1–S4)
+Pola tiap segmen: **hasil sebelum → ubah konfigurasi (maker) → approve (checker, lihat diff) → ulangi transaksi yang sama →
+hasil berubah**, tanpa ubah kode dan tanpa restart. Dua jendela Chrome berdampingan: `admin.konfig` dan `approver.konfig`.
+
+| Segmen | Sebelum | Perubahan | Sesudah | Narasi kunci |
+|---|---|---|---|---|
+| S1 PKS-001 | Kasus B: CBC, IJK 29.091.373; Kasus A: IJK 4.836.520 | Tarif 1,5% → 1,25%; batas CAC 500 jt → 1,5 M. Coba approve dengan `admin.konfig` → ditolak (maker-checker) | Kasus B: **CAC**, IJK **24.242.811**; Kasus A: IJK **4.030.434** | Permohonan lama tetap versi 1; riwayat versi tersimpan |
+| S2 Matriks | Kasus D: 2 level (Checker → Kacab) | KEPALA_WILAYAH nilai_min 750 jt → 150 jt | Kasus D: **3 level** (+ Kawil) | Level dikunci saat proses dimulai |
+| S3 IFG_ID | CIF `CIF-A-…` | URL `/salah` → uji GAGAL, approve terkunci → URL `/b` → uji SUKSES → approve | CIF **`CIF-B-…`**; Log Integrasi ke `/b` | Konfigurasi tidak bisa aktif tanpa uji sukses |
+| S4 ODS | NIK 3273011505850001: PMK Syariah, SK/JKT/202301/000077, Rp 85 jt, `ods_jpas` | `ods_jpas` → `ods_jamsyar`, uji, approve | Kafalah Pembiayaan Mikro, JSR/KFL/2022/008812, Rp 25 jt, `ods_jamsyar` | Dasar cut-over migrasi JPAS–Jamsyar |
+
+Bukti penutup: Audit Trail (siapa, kapan, sebelum/sesudah), topic `config.changed` (satu event per approve), dan OpenShift
+Pods (nama pod sama, Restarts = 0 seperti sebelum S1).
 
 ## Alur
 | Menit | Segmen | Langkah dan yang ditunjukkan | Harapan / poin narasi |
