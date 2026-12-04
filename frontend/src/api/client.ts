@@ -47,10 +47,18 @@ const post = <T>(url: string, body?: unknown) => http.post<T>(url, body).then((r
 const blob = (url: string, params?: object) =>
   http.get<Blob>(url, { params, responseType: 'blob' }).then((r) => r.data);
 
+/** GET berpaging: array + total dari header X-Total-Count (originasi A6). */
+const halaman = <T>(url: string, params?: object) =>
+  http.get<T[]>(url, { params }).then((r) => ({
+    data: Array.isArray(r.data) ? r.data : [],
+    total: Number(r.headers['x-total-count'] ?? (Array.isArray(r.data) ? r.data.length : 0)),
+  }));
+
 const service = (prefix: string) => ({
   get: <T>(path: string, params?: object) => get<T>(`/${prefix}${path}`, params),
   post: <T>(path: string, body?: unknown) => post<T>(`/${prefix}${path}`, body),
   blob: (path: string, params?: object) => blob(`/${prefix}${path}`, params),
+  halaman: <T>(path: string, params?: object) => halaman<T>(`/${prefix}${path}`, params),
 });
 
 export const originasi = service('originasi');

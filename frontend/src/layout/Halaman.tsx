@@ -23,7 +23,8 @@ interface Props {
 export default function Halaman({ judul, deskripsi, jejak, aksi, tag, children }: Props) {
   const items = [
     ...(jejak ?? []).map((j) => ({ title: j.to ? <Link to={j.to}>{j.title}</Link> : j.title })),
-    ...(jejak && typeof judul === 'string' ? [{ title: judul }] : []),
+    // Judul teks otomatis jadi remah terakhir, kecuali sudah ditulis di jejak.
+    ...(jejak && typeof judul === 'string' && jejak[jejak.length - 1]?.title !== judul ? [{ title: judul }] : []),
   ];
   return (
     <div className="okp-halaman">

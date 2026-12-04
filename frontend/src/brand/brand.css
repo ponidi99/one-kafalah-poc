@@ -532,3 +532,11 @@ body {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Tabel lebar menggulir di dalam kotaknya sendiri, tidak melebarkan halaman atau menyempitkan sidebar (docs/07 §6). */
+.ant-layout-content {
+  min-width: 0;
+}
+.ant-layout-sider {
+  flex-shrink: 0;
+}

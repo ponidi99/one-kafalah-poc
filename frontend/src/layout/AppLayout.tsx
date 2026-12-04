@@ -5,6 +5,7 @@ import {
 } from '@ant-design/icons';
 import { Dropdown, Layout, Menu, Tag, Tooltip, type MenuProps } from 'antd';
 import { ROLE_APPROVER_PENJAMINAN, useTugas } from '../api/penjaminan';
+import { ROLE_APPROVER_KLAIM, useTugasKlaim } from '../api/klaim';
 import { ROLE_APPROVER_KONFIG, ROLE_MAKER_KONFIG, useDrafts } from '../api/konfigurasi';
 import { useTagihanBelumBayar } from '../api/sertifikat';
 import { useMemo, useState } from 'react';
@@ -36,7 +37,11 @@ const MENU_INTERNAL: Item[] = [
   },
   {
     type: 'group', key: 'g-klaim', label: 'Klaim',
-    children: [{ key: '/klaim', icon: <FileProtectOutlined />, label: 'Daftar Klaim' }],
+    children: [
+      { key: '/klaim/baru', icon: <FileAddOutlined />, label: 'Klaim Baru' },
+      { key: '/klaim', icon: <FileProtectOutlined />, label: 'Daftar Klaim' },
+      { key: '/klaim/inbox', icon: <InboxOutlined />, label: 'Inbox Klaim' },
+    ],
   },
   {
     type: 'group', key: 'g-konfigurasi', label: 'Konfigurasi',
@@ -91,11 +96,12 @@ export default function AppLayout() {
   const roleApprover = session?.roles.find((r) => ROLE_APPROVER_PENJAMINAN.includes(r));
   const jumlahInbox = useTugas(roleApprover).data?.length;
   const jumlahTagihan = useTagihanBelumBayar(!mitra);
+  const jumlahKlaim = useTugasKlaim(session?.roles.find((r) => ROLE_APPROVER_KLAIM.includes(r))).data?.length;
   const peranKonfig = hasRole(ROLE_APPROVER_KONFIG) || hasRole(ROLE_MAKER_KONFIG);
   const jumlahKonfig = useDrafts({ status: 'MENUNGGU_PERSETUJUAN' }, peranKonfig).data?.length;
   const items = useMemo<Item[]>(
-    () => (mitra ? MENU_MITRA : denganBadge(MENU_INTERNAL, { '/persetujuan': jumlahInbox, '/tagihan-ijk': jumlahTagihan, '/konfigurasi/persetujuan': jumlahKonfig })),
-    [mitra, jumlahInbox, jumlahTagihan, jumlahKonfig],
+    () => (mitra ? MENU_MITRA : denganBadge(MENU_INTERNAL, { '/persetujuan': jumlahInbox, '/tagihan-ijk': jumlahTagihan, '/konfigurasi/persetujuan': jumlahKonfig, '/klaim/inbox': jumlahKlaim })),
+    [mitra, jumlahInbox, jumlahTagihan, jumlahKonfig, jumlahKlaim],
   );
   const [gantiTerbuka, setGantiTerbuka] = useState(false);
   const tugas = useJumlahTugas(gantiTerbuka);

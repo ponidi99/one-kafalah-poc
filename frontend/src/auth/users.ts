@@ -63,7 +63,10 @@ export const cariUser = (user?: string | null) => DUMMY_USERS.find((u) => u.user
 /** Halaman pertama setelah masuk. */
 export function halamanAwal(role: Role): string {
   if (role === 'MITRA') return '/penjaminan/baru';
-  return ROLE_APPROVER_PENJAMINAN.includes(role) ? '/persetujuan' : '/';
+  if (ROLE_APPROVER_PENJAMINAN.includes(role)) return '/persetujuan';
+  if (['PEMRAKARSA_KLAIM', 'PEMUTUS_CABANG', 'PEMUTUS_WILAYAH'].includes(role)) return '/klaim/inbox';
+  if (role === 'APPROVER_KONFIGURASI') return '/konfigurasi/persetujuan';
+  return '/';
 }
 
 // Pengguna terakhir dipakai (tetap tersimpan setelah keluar) – tag "Terakhir dipakai" di halaman masuk.

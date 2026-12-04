@@ -30,6 +30,7 @@ export default function SertifikatDetailPage() {
       judul={<Typography.Text copyable={{ text: s.nomor, tooltips: ['Salin nomor', 'Tersalin'] }} style={{ font: 'inherit' }}>{s.nomor}</Typography.Text>}
       deskripsi={`Sertifikat Kafalah · ${s.nama}${s.namaMitra ? ` · ${s.namaMitra}` : ''}`}
       jejak={[{ title: 'Penjaminan' }, { title: 'Sertifikat Kafalah', to: '/sertifikat' }, { title: s.nomor }]}
+      aksi={s.status === 'AKTIF' && <Link to={`/klaim/baru?nomor=${encodeURIComponent(s.nomor)}`}><Button>Ajukan Klaim</Button></Link>}
       tag={<><StatusTag status={s.status} /><NadaTag nada={s.statusIjk === 'LUNAS' ? 'sukses' : 'peringatan'}>IJK {s.statusIjk === 'LUNAS' ? 'lunas' : s.statusIjk}</NadaTag></>}
     >
       <Row gutter={[16, 16]} align="top">

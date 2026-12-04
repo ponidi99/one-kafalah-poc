@@ -337,9 +337,11 @@ export interface Sertifikat {
   diterbitkanPada?: string | null;
 }
 
+/** GET /api/outbox (sertifikat-ijk, klaim): envelope event docs/02 §4 + topic Kafka sebenarnya. */
 export interface OutboxEvent {
   eventId: string;
   eventType: string;
+  version?: number;
   topic: string;
   occurredAt: string;
   source: string;
@@ -347,13 +349,85 @@ export interface OutboxEvent {
   data: Record<string, unknown>;
 }
 
+export interface BarisJurnal {
+  coa: string;
+  namaAkun?: string;
+  posisi: 'D' | 'K';
+  jumlah: number;
+}
+
+/** GET /api/sertifikat-ref (klaim-service SertifikatRefView). */
+export interface SertifikatRef {
+  nomor: string;
+  nik: string;
+  nama: string;
+  kodeCabang?: string | null;
+  asalData?: string | null;
+  nilaiPenjaminan: number;
+  coverage?: number | null;
+  tanggalMulai: string;
+  tanggalAkhir: string;
+  statusIjk: string;
+  status: string;
+  klaimParams?: KlaimParams | null;
+  diperbaruiPada?: string | null;
+}
+
+export interface KlaimRequest {
+  nomorSertifikat: string;
+  kolektibilitas: number;
+  hariTunggakan: number;
+  tanggalWanprestasi: string;
+  outstandingPokok: number;
+  nilaiDiajukan: number;
+}
+
+/** POST /api/klaim/validasi. */
+export interface ValidasiKlaim {
+  lulus: boolean;
+  nilaiDisetujui: number | null;
+  checklist: HasilRule[];
+}
+
+/** POST /api/klaim, GET /api/klaim, /api/klaim/{id} (KlaimView). */
 export interface Klaim {
   id: number;
   nomor: string;
   nomorSertifikat: string;
   status: string;
+  kolektibilitas?: number;
+  hariTunggakan?: number;
+  tanggalWanprestasi?: string;
+  outstandingPokok?: number;
   nilaiDiajukan?: number;
   nilaiDisetujui: number | null;
   nomorSk: string | null;
   checklist: HasilRule[];
+  riwayatPersetujuan?: RiwayatPersetujuan[];
+  dibuatOleh?: string;
+  dibuatPada?: string;
+}
+
+/** GET /api/tugas (klaim TugasView). */
+export interface TugasKlaim {
+  taskId: string;
+  klaimId: number;
+  nomorKlaim: string;
+  level: number;
+  jabatan: string;
+  nilaiKlaim: number;
+  dibuatPada?: string;
+}
+
+/** POST /api/tugas/{taskId}/selesai (klaim SelesaiView). */
+export interface SelesaiKlaim {
+  taskId: string;
+  klaimId: number;
+  nomorKlaim: string;
+  level: number;
+  jabatan: string;
+  keputusan: 'SETUJU' | 'TOLAK';
+  statusKlaim: string;
+  prosesSelesai: boolean;
+  nomorSk: string | null;
 }

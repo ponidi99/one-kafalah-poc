@@ -79,3 +79,41 @@ Cek: `tsc -b` OK, `npm run build` OK. Deploy: tertunda (belum login).
   tombol Setujui nonaktif untuk maker → approver lihat diff 3 nilai → setujui → v2 aktif; matriks Kawil 150 jt →
   approve → Kasus D 3 level; IFG_ID URL salah → uji gagal → Setujui terkunci → draft `/b` → uji sukses → approve; ODS
   menampilkan `ods_jpas`. Tanpa error konsol. Deploy: tertunda (belum login).
+
+## Langkah 4 – C5 Klaim & Monitor – 4 Des 2026
+- Endpoint dipakai: klaim-service (`ws-b`, B4/B5 sudah di-deploy) `GET /api/sertifikat-ref`, `POST /api/klaim/validasi`,
+  `POST /api/klaim`, `GET /api/klaim`, `GET /api/klaim/{id}`, `GET /api/klaim/{id}/sk-pdf`, `GET /api/tugas?role=`,
+  `POST /api/tugas/{taskId}/selesai`, `GET /api/outbox`; originasi (`ws-a` A6) `GET /api/audit` dan
+  `GET /api/integration-log` (filter + paging, total dari `X-Total-Count`).
+- **Endpoint belum ada → mock:** `GET /api/outbox` di **sertifikat-ijk-service** tidak ada di kode `ws-b/sertifikat-klaim`
+  (docs/02 §2 mencantumkannya). Halaman Event FAH menggabungkan dua sumber dengan `Promise.allSettled`, menampilkan
+  peringatan "Sumber event tidak tersedia: sertifikat-ijk" dan tetap menampilkan event klaim. Sampai WS-B menambah
+  endpoint itu, build dev bisa memakai `VITE_USE_MOCK=sertifikat:outbox bash scripts/ocp/build.sh frontend` (event
+  sertifikat dari mock in-memory). **Tindak lanjut WS-B:** `GET /api/outbox` sertifikat-ijk (bentuk sama dengan klaim:
+  envelope §4 + `topic`, 100 TERKIRIM terbaru). Tidak ada kode backend yang diubah di WS-C.
+- **Klaim Baru** (`/klaim/baru`, juga dari tombol "Ajukan Klaim" di detail sertifikat AKTIF → `?nomor=`): pilih sertifikat
+  (cari nomor/nama/NIK; ringkasan nilai, coverage, syarat klaim dari `klaimParams`), kolektibilitas, hari tunggakan,
+  tanggal wanprestasi, outstanding, nilai diajukan → **Validasi** → checklist K01–K06 hijau/merah (ikon + pesan) dan nilai
+  disetujui sistem; **Ajukan Klaim** aktif hanya bila validasi terakhir lulus untuk input yang sama persis.
+- **Daftar Klaim** (filter chip + cari), **detail** (ringkasan uang, checklist, riwayat persetujuan, SK Klaim PDF di
+  iframe + unduh bila DISETUJUI, Setuju/Tolak bila tugas saya), **Inbox Klaim** (`/klaim/inbox`, badge menu, refetch
+  5 s). Pemrakarsa/pemutus langsung diarahkan ke Inbox Klaim setelah ganti pengguna; Approver Konfigurasi ke
+  Persetujuan Konfigurasi.
+- Setuju/Tolak penjaminan dan klaim memakai satu komponen `TombolKeputusan` (Tolak outline, alasan wajib, konfirmasi).
+- **Monitor:** Audit Trail (filter entitas/pengguna/aksi, paging server, baris dibuka → diff JSON terformat
+  sebelum/sesudah + correlationId); Log Integrasi (chip koneksi + Sukses/Gagal, paging, request/response JSON di bagian
+  yang bisa dibuka, latensi); Event FAH (gabungan outbox, chip jenis jurnal, waktu relatif, indikator auto-refresh 5 dtk,
+  baris dibuka → jurnal D/K per COA, tombol **Buka Kafka Console**: di cluster host `portal-…` → `kafka-console-…`, saat
+  `npm run dev` dari `VITE_KAFKA_CONSOLE_URL` – ditambahkan ke `.env.development.local.example` dan `vite-env.d.ts`).
+- Perbaikan tata letak: tabel lebar (`max-content`) sempat melebarkan area kerja dan menyempitkan sidebar →
+  `.ant-layout-content { min-width: 0 }`; tabel dengan baris yang bisa dibuka tidak memakai `max-content` (kolom
+  terdorong keluar saat dibuka). Remah breadcrumb terakhir tidak lagi dobel.
+- Mock MSW klaim disamakan dengan `KlaimView`/`TugasView`/`SelesaiView`/`SertifikatRefView`: level dari matriks KLAIM,
+  pemrakarsa → pemutus, TOLAK wajib catatan, 403 role ≠ jabatan, 409 klaim ganda, SK PDF (409 bila belum disetujui),
+  jurnal `UTANG_KLAIM`; semua jurnal mock kini berisi `baris` D/K + COA docs/02.
+- Cek: `tsc -b` + `VITE_USE_MOCK=false npm run build` OK (tanpa kode MSW di bundle). Playwright (mock): UC2 kolek 2 →
+  K03 merah, Ajukan nonaktif → kolek 3 (Ajukan tetap nonaktif sampai divalidasi ulang) → lulus 180 jt → Ajukan →
+  pemrakarsa.klaim Setuju → pemutus.cabang Setuju → DISETUJUI `SKK/JKT/2026/00001`, PDF SK; Event FAH, Audit, Log
+  Integrasi terisi; reload langsung di `/klaim/baru`, `/klaim/inbox`, `/monitor/event-fah`, `/konfigurasi/pks/1`,
+  `/sertifikat/1`, `/tagihan-ijk` (dev server) tampil benar; tanpa error konsol. Uji ulang C3 dan C4 tetap hijau.
+  Deploy ke `onekafalah-dev` dan cek refresh lewat Route nginx: **tertunda** (oc belum login).

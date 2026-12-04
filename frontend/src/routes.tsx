@@ -3,7 +3,14 @@ import type { ReactNode } from 'react';
 import { RequireAuth, useAuth } from './auth/AuthContext';
 import AppLayout from './layout/AppLayout';
 import LoginPage from './pages/LoginPage';
-import { AuditPage, DashboardPage, EventFahPage, IntegrasiPage, KlaimPage, NotFoundPage } from './pages/pages';
+import { DashboardPage, NotFoundPage } from './pages/pages';
+import InboxKlaimPage from './pages/klaim/InboxKlaimPage';
+import KlaimBaruPage from './pages/klaim/KlaimBaruPage';
+import KlaimDetailPage from './pages/klaim/KlaimDetailPage';
+import KlaimListPage from './pages/klaim/KlaimListPage';
+import AuditPage from './pages/monitor/AuditPage';
+import EventFahPage from './pages/monitor/EventFahPage';
+import IntegrasiPage from './pages/monitor/IntegrasiPage';
 import KoneksiPage from './pages/konfigurasi/KoneksiPage';
 import MatriksPage from './pages/konfigurasi/MatriksPage';
 import OdsPage from './pages/konfigurasi/OdsPage';
@@ -37,7 +44,10 @@ export default function AppRoutes() {
         <Route path="tagihan-ijk" element={<Internal><TagihanPage /></Internal>} />
         <Route path="sertifikat" element={<Internal><SertifikatListPage /></Internal>} />
         <Route path="sertifikat/:id" element={<Internal><SertifikatDetailPage /></Internal>} />
-        <Route path="klaim" element={<Internal><KlaimPage /></Internal>} />
+        <Route path="klaim" element={<Internal><KlaimListPage /></Internal>} />
+        <Route path="klaim/baru" element={<Internal><KlaimBaruPage /></Internal>} />
+        <Route path="klaim/inbox" element={<Internal><InboxKlaimPage /></Internal>} />
+        <Route path="klaim/:id" element={<Internal><KlaimDetailPage /></Internal>} />
         <Route path="konfigurasi">
           <Route index element={<Navigate to="pks" replace />} />
           <Route path="pks" element={<Internal><PksListPage /></Internal>} />
