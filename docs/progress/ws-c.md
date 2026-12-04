@@ -1,15 +1,17 @@
 # Progress WS-C – Frontend
 
 ## Status deploy (berlaku untuk semua langkah di bawah)
-- Sesi 4 Des 2026: `oc` **belum login** (`Unauthorized`), jadi `bash scripts/ocp/build.sh frontend`, cek Route `portal`
-  (termasuk refresh sub-halaman) dan `GET <Route>/v3/api-docs` **belum dijalankan**. Yang sudah dicek per langkah:
-  `tsc -b` + `VITE_USE_MOCK=false npm run build` hijau.
-- Pengganti cek `/v3/api-docs`: controller/DTO di branch `ws-a/originasi` dan `ws-b/sertifikat-klaim` (+ docs/02 dan
-  docs/progress/ws-a.md, ws-b.md di branch itu: endpoint sudah di-deploy ke `onekafalah-dev` per 3 Des). Frontend
-  dibangun terhadap DTO itu; mock MSW disamakan bentuknya.
-- Tindak lanjut setelah login: `bash scripts/ocp/build.sh frontend` → `source scripts/ocp/urls.sh` → buka `$F`, refresh
-  di `/penjaminan`, `/penjaminan/baru`, `/sertifikat`, `/konfigurasi/pks`, `/klaim/baru`, `/monitor/event-fah`;
-  `curl $CURL_OPTS $O/v3/api-docs | jq '.paths|keys'` (juga `$S`, `$K`) untuk memastikan semua path yang dipakai ada.
+- 4 Des 2026, setelah `oc login`: build `frontend-6` (BuildConfig binary) Complete, `deploy/frontend` rolled out.
+  Bundle di Route `portal` (`index-BYPI4RoQ.js`) = hasil build lokal dari `ad8f34d`, tanpa mock (`VITE_USE_MOCK`
+  tidak diset).
+- Route `portal`: `GET $F/` 200 dan refresh sub-halaman `GET $F/konfigurasi/pks` 200 (nginx fallback ke index.html).
+- `GET <Route>/v3/api-docs` untuk `$O`, `$S`, `$K` dapat diakses; semua path yang dipanggil `frontend/src/api` ada,
+  **kecuali** `GET $S/api/outbox` (404, belum ada di sertifikat-ijk-service). Smoke lewat Route: `$O/api/pks`,
+  `/api/koneksi`, `/api/audit`, `$S/api/tagihan-ijk`, `/api/sertifikat`, `$K/api/klaim`, `/api/outbox`,
+  `/api/sertifikat-ref` → 200.
+- Akibatnya halaman Monitor → Event FAH hanya memuat event klaim-service dan menampilkan peringatan untuk sumber
+  sertifikat-ijk. Tindak lanjut WS-B: tambah `GET /api/outbox` (bentuk sama dengan klaim-service). Sementara bisa
+  build dengan `VITE_USE_MOCK=sertifikat:outbox bash scripts/ocp/build.sh frontend` bila perlu tampil lengkap.
 
 ## Langkah 1 – docs/07 P1 (tema IFG, login, header, status tag, uang, form, inbox) – 4 Des 2026
 Sudah ada dari commit sebelumnya: tema IFG (`theme.ts` + `brand.css`), halaman masuk sesuai mockup, header "Ganti
@@ -27,7 +29,7 @@ Ditambahkan sekarang:
 - Inbox: kerangka baru, Tolak = outline, empty state; detail permohonan: breadcrumb + aksi Setuju/Tolak di kanan atas.
 - Warna abu ikon dipindah ke `WARNA.ikonRedup` (tidak ada hex di halaman).
 
-Cek: `tsc -b` OK, `npm run build` OK. Deploy: tertunda (belum login).
+Cek: `tsc -b` OK, `npm run build` OK. Deploy: lihat Status deploy di atas.
 
 ## Langkah 2 – C3 Sertifikat & IJK – 4 Des 2026
 - Endpoint dipakai (sertifikat-ijk, dari `TagihanIjkController`/`SertifikatController` di `ws-b/sertifikat-klaim`, sudah
@@ -47,7 +49,7 @@ Cek: `tsc -b` OK, `npm run build` OK. Deploy: tertunda (belum login).
   browser (`mocks/pdf.ts`).
 - Cek: `tsc -b` + `npm run build` OK. Alur UC1 di dev server dengan mock (Playwright headless, 1366 px): isi Kasus A →
   Ajukan → detail (CAC, tagihan belum bayar) → Tagihan IJK → Konfirmasi Bayar → banner → detail sertifikat; PDF dari
-  iframe diekstrak dan valid (1 halaman). Deploy ke `onekafalah-dev`: tertunda (belum login).
+  iframe diekstrak dan valid (1 halaman). Deploy ke `onekafalah-dev`: lihat Status deploy di atas.
 
 ## Langkah 3 – C4 Konfigurasi – 4 Des 2026
 - Endpoint dipakai (originasi, dari controller di `ws-a/originasi` A2/A5/A6, sudah di-deploy menurut ws-a.md):
@@ -78,7 +80,7 @@ Cek: `tsc -b` OK, `npm run build` OK. Deploy: tertunda (belum login).
 - Cek: `tsc -b` + `npm run build` OK. Playwright (mock, 1366 px): admin ubah PKS-001 (CAC 1,5 M, tarif 1,25%) →
   tombol Setujui nonaktif untuk maker → approver lihat diff 3 nilai → setujui → v2 aktif; matriks Kawil 150 jt →
   approve → Kasus D 3 level; IFG_ID URL salah → uji gagal → Setujui terkunci → draft `/b` → uji sukses → approve; ODS
-  menampilkan `ods_jpas`. Tanpa error konsol. Deploy: tertunda (belum login).
+  menampilkan `ods_jpas`. Tanpa error konsol. Deploy: lihat Status deploy di atas.
 
 ## Langkah 4 – C5 Klaim & Monitor – 4 Des 2026
 - Endpoint dipakai: klaim-service (`ws-b`, B4/B5 sudah di-deploy) `GET /api/sertifikat-ref`, `POST /api/klaim/validasi`,
@@ -116,4 +118,4 @@ Cek: `tsc -b` OK, `npm run build` OK. Deploy: tertunda (belum login).
   pemrakarsa.klaim Setuju → pemutus.cabang Setuju → DISETUJUI `SKK/JKT/2026/00001`, PDF SK; Event FAH, Audit, Log
   Integrasi terisi; reload langsung di `/klaim/baru`, `/klaim/inbox`, `/monitor/event-fah`, `/konfigurasi/pks/1`,
   `/sertifikat/1`, `/tagihan-ijk` (dev server) tampil benar; tanpa error konsol. Uji ulang C3 dan C4 tetap hijau.
-  Deploy ke `onekafalah-dev` dan cek refresh lewat Route nginx: **tertunda** (oc belum login).
+  Deploy ke `onekafalah-dev` dan cek refresh lewat Route nginx: OK (lihat Status deploy di atas).
