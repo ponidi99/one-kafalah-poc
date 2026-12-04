@@ -4,13 +4,14 @@ import {
   Space, Spin, Statistic, Table, Tag, Typography,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { pesanError } from '../../api/client';
 import { usePksAktif, usePksList, usePreview, useSubmitPermohonan } from '../../api/penjaminan';
 import type { AsalData, PermohonanPreview, PermohonanRequest, PksParams } from '../../api/types';
 import { WARNA } from '../../theme';
-import { formatPersen, formatRupiah, JenisTag } from '../../utils/format';
+import Halaman from '../../layout/Halaman';
+import { formatPersen, formatRupiah, JenisTag, labelStatus } from '../../utils/format';
 import { useDebounced } from '../../utils/useDebounced';
 
 interface FormValues {
@@ -64,6 +65,14 @@ export default function PermohonanBaruPage() {
   const pksAktif = usePksAktif(values?.pksId);
   const params = pksAktif.data?.params;
   const submit = useSubmitPermohonan();
+  // Tombol Ajukan hanya aktif bila semua field valid (docs/07 §4).
+  const [valid, setValid] = useState(false);
+  const cekValid = () =>
+    form.validateFields({ validateOnly: true }).then(() => setValid(true), () => setValid(false));
+  // Aturan margin bergantung pada params PKS yang dimuat setelah PKS dipilih.
+  useEffect(() => {
+    void form.validateFields({ validateOnly: true }).then(() => setValid(true), () => setValid(false));
+  }, [params, form]);
 
   // Hanya field perhitungan yang memicu preview (mengetik nama/NIK tidak menghitung ulang).
   const previewReq = useMemo(() => {
@@ -78,138 +87,170 @@ export default function PermohonanBaruPage() {
     if (!req) return;
     submit.mutate(req, {
       onSuccess: (pm) => {
-        message.success(`Permohonan ${pm.nomor} tersimpan – ${pm.status.replaceAll('_', ' ')}`);
+        message.success(`Permohonan ${pm.nomor} diajukan – ${labelStatus(pm.status)}`);
         nav(`/penjaminan/${pm.id}`);
       },
       onError: (e) => message.error(pesanError(e)),
     });
   };
 
+  const pksField = (
+    <Form.Item name="pksId" label="PKS" rules={[{ required: true, message: 'Pilih PKS' }]}>
+      <Select
+        placeholder="Pilih PKS"
+        loading={pksList.isLoading}
+        options={(pksList.data ?? []).map((p) => ({
+          value: p.id,
+          label: `${p.nomorPks} – ${p.namaMitra} (${p.kodeProduk})`,
+          disabled: !p.aktif,
+        }))}
+      />
+    </Form.Item>
+  );
+
   return (
-    <Row gutter={[16, 16]} align="top">
-      <Col xs={24} lg={14}>
-        <Card title={<Typography.Title level={4} style={{ margin: 0 }}>Permohonan Penjaminan Baru</Typography.Title>}>
-          <Form<FormValues>
-            form={form}
-            layout="vertical"
-            requiredMark="optional"
-            initialValues={{ tanggalAkad: dayjs(), asalData: 'BARU', kodeCabang: 'JKT' }}
-            onFinish={kirim}
-          >
-            <Form.Item name="pksId" label="PKS" rules={[{ required: true, message: 'Pilih PKS' }]}>
-              <Select
-                placeholder="Pilih PKS"
-                loading={pksList.isLoading}
-                options={(pksList.data ?? []).map((p) => ({
-                  value: p.id,
-                  label: `${p.nomorPks} – ${p.namaMitra} (${p.kodeProduk})`,
-                  disabled: !p.aktif,
-                }))}
-              />
-            </Form.Item>
-            {pksList.isError && <Alert type="error" showIcon title={pesanError(pksList.error)} style={{ marginBottom: 16 }} />}
-            {params && (
-              <Alert
-                type="info"
-                style={{ marginBottom: 16 }}
-                title={
-                  <Space wrap size={[12, 4]}>
-                    <span>Versi aktif <b>v{pksAktif.data?.versi}</b></span>
-                    <span>Jenis: {params.jenisPengajuan.map((j) => <Tag key={j}>{j}</Tag>)}</span>
-                    <span>Batas CAC: <b>{formatRupiah(params.batasPlafonCac)}</b></span>
-                    <span>Coverage: <b>{formatPersen(params.coverage)}</b></span>
-                    <span>Metode: <b>{params.metodeIjk}{params.metodeIjk === 'OUTSTANDING' ? ` / ${params.skemaAngsuran}` : ''}</b></span>
-                    <span>Tarif IJK: <b>{formatPersen(params.tarifIjkPerTahun)}</b> p.a.</span>
-                    <span>Tenor maks: <b>{params.maxTenorBulan} bln</b></span>
-                  </Space>
-                }
-              />
-            )}
-            <Row gutter={16}>
-              <Col xs={24} md={10}>
-                <Form.Item
-                  name="nik"
-                  label="NIK Terjamin"
-                  rules={[{ required: true, message: 'NIK wajib diisi' }, { pattern: /^\d{16}$/, message: 'NIK harus 16 digit angka' }]}
-                >
-                  <Input maxLength={16} placeholder="16 digit" inputMode="numeric" />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={14}>
-                <Form.Item name="namaTerjamin" label="Nama Terjamin" rules={[{ required: true, whitespace: true, message: 'Nama wajib diisi' }]}>
-                  <Input maxLength={120} />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={10}>
-                <Form.Item name="plafond" label="Plafond" rules={[{ required: true, message: 'Plafond wajib diisi' }]}>
-                  <InputNumber<number>
-                    style={{ width: '100%' }}
-                    min={1}
-                    formatter={(v) => (v ? `Rp ${ribuan(v)}` : '')}
-                    parser={angkaSaja}
+    <Halaman
+      judul="Permohonan Baru"
+      deskripsi="Isi data terjamin, fasilitas dan PKS; perhitungan IJK dan jenis CAC/CBC tampil langsung di kanan."
+      jejak={[{ title: 'Penjaminan' }]}
+    >
+      <Row gutter={[16, 16]} align="top">
+        <Col xs={24} lg={14}>
+          <Card>
+            <Form<FormValues>
+              form={form}
+              layout="vertical"
+              requiredMark="optional"
+              initialValues={{ tanggalAkad: dayjs(), asalData: 'BARU', kodeCabang: 'JKT' }}
+              onFinish={kirim}
+              onValuesChange={() => void cekValid()}
+            >
+              <Bagian no={1} judul="Data Terjamin">
+                <Row gutter={16}>
+                  <Col xs={24} md={10}>
+                    <Form.Item
+                      name="nik"
+                      label="NIK Terjamin"
+                      rules={[{ required: true, message: 'NIK wajib diisi' }, { pattern: /^\d{16}$/, message: 'NIK harus 16 digit angka' }]}
+                    >
+                      <Input maxLength={16} placeholder="16 digit" inputMode="numeric" />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={14}>
+                    <Form.Item name="namaTerjamin" label="Nama Terjamin" rules={[{ required: true, whitespace: true, message: 'Nama wajib diisi' }]}>
+                      <Input maxLength={120} />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={12} md={10}>
+                    <Form.Item name="asalData" label="Asal Data" rules={[{ required: true }]}>
+                      <Select options={ASAL_DATA} />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={12} md={14}>
+                    <Form.Item name="kodeCabang" label="Kode Cabang" rules={[{ required: true, whitespace: true, message: 'Kode cabang wajib diisi' }]}>
+                      <Input maxLength={10} style={{ textTransform: 'uppercase' }} />
+                    </Form.Item>
+                  </Col>
+                </Row>
+              </Bagian>
+              <Bagian no={2} judul="Fasilitas">
+                <Row gutter={16}>
+                  <Col xs={24} md={10}>
+                    <Form.Item name="plafond" label="Plafond" rules={[{ required: true, message: 'Plafond wajib diisi' }]}>
+                      <InputNumber<number>
+                        style={{ width: '100%' }}
+                        min={1}
+                        formatter={(v) => (v ? `Rp ${ribuan(v)}` : '')}
+                        parser={angkaSaja}
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={12} md={7}>
+                    <Form.Item name="tenorBulan" label="Tenor" rules={[{ required: true, message: 'Tenor wajib diisi' }]}>
+                      <InputNumber style={{ width: '100%' }} min={1} max={360} precision={0} suffix="bulan" />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={12} md={7}>
+                    <Form.Item
+                      name="marginPersen"
+                      label="Margin"
+                      tooltip="Untuk metode IJK OUTSTANDING skema ANUITAS"
+                      rules={[{ required: butuhMargin(params), message: 'Margin wajib untuk skema anuitas' }]}
+                    >
+                      <InputNumber
+                        style={{ width: '100%' }}
+                        min={0}
+                        max={100}
+                        step={0.25}
+                        precision={2}
+                        suffix="% p.a."
+                        disabled={!!params && !butuhMargin(params)}
+                        placeholder={params && !butuhMargin(params) ? 'tidak dipakai' : undefined}
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={10}>
+                    <Form.Item name="tanggalAkad" label="Tanggal Akad" rules={[{ required: true, message: 'Tanggal akad wajib diisi' }]}>
+                      <DatePicker style={{ width: '100%' }} format="DD MMM YYYY" allowClear={false} />
+                    </Form.Item>
+                  </Col>
+                </Row>
+              </Bagian>
+              <Bagian no={3} judul="PKS">
+                {pksField}
+                {pksList.isError && <Alert type="error" showIcon title={pesanError(pksList.error)} style={{ marginBottom: 16 }} />}
+                {params && (
+                  <Alert
+                    type="info"
+                    style={{ marginBottom: 16 }}
+                    title={
+                      <Space wrap size={[12, 4]}>
+                        <span>Versi aktif <b>v{pksAktif.data?.versi}</b></span>
+                        <span>Jenis: {params.jenisPengajuan.map((j) => <Tag key={j}>{j}</Tag>)}</span>
+                        <span>Batas CAC: <b>{formatRupiah(params.batasPlafonCac)}</b></span>
+                        <span>Coverage: <b>{formatPersen(params.coverage)}</b></span>
+                        <span>Metode: <b>{params.metodeIjk}{params.metodeIjk === 'OUTSTANDING' ? ` / ${params.skemaAngsuran}` : ''}</b></span>
+                        <span>Tarif IJK: <b>{formatPersen(params.tarifIjkPerTahun)}</b> p.a.</span>
+                        <span>Tenor maks: <b>{params.maxTenorBulan} bln</b></span>
+                      </Space>
+                    }
                   />
-                </Form.Item>
-              </Col>
-              <Col xs={12} md={7}>
-                <Form.Item name="tenorBulan" label="Tenor" rules={[{ required: true, message: 'Tenor wajib diisi' }]}>
-                  <InputNumber style={{ width: '100%' }} min={1} max={360} precision={0} suffix="bulan" />
-                </Form.Item>
-              </Col>
-              <Col xs={12} md={7}>
-                <Form.Item
-                  name="marginPersen"
-                  label="Margin"
-                  tooltip="Untuk metode IJK OUTSTANDING skema ANUITAS"
-                  rules={[{ required: butuhMargin(params), message: 'Margin wajib untuk skema anuitas' }]}
-                >
-                  <InputNumber
-                    style={{ width: '100%' }}
-                    min={0}
-                    max={100}
-                    step={0.25}
-                    precision={2}
-                    suffix="% p.a."
-                    disabled={!!params && !butuhMargin(params)}
-                    placeholder={params && !butuhMargin(params) ? 'tidak dipakai' : undefined}
-                  />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={8}>
-                <Form.Item name="tanggalAkad" label="Tanggal Akad" rules={[{ required: true, message: 'Tanggal akad wajib diisi' }]}>
-                  <DatePicker style={{ width: '100%' }} format="DD MMM YYYY" allowClear={false} />
-                </Form.Item>
-              </Col>
-              <Col xs={12} md={8}>
-                <Form.Item name="asalData" label="Asal Data" rules={[{ required: true }]}>
-                  <Select options={ASAL_DATA} />
-                </Form.Item>
-              </Col>
-              <Col xs={12} md={8}>
-                <Form.Item name="kodeCabang" label="Kode Cabang" rules={[{ required: true, whitespace: true, message: 'Kode cabang wajib diisi' }]}>
-                  <Input maxLength={10} style={{ textTransform: 'uppercase' }} />
-                </Form.Item>
-              </Col>
-            </Row>
-            <Space>
-              <Button type="primary" htmlType="submit" size="large" icon={<SendOutlined />} loading={submit.isPending}>
-                Ajukan Permohonan
-              </Button>
-              <Button size="large" onClick={() => form.resetFields()} disabled={submit.isPending}>
-                Kosongkan
-              </Button>
-            </Space>
-          </Form>
-        </Card>
-      </Col>
-      <Col xs={24} lg={10} style={{ position: 'sticky', top: 16 }}>
-        <PreviewCard
-          aktif={!!previewReq}
-          data={preview.data}
-          memuat={preview.isFetching}
-          error={preview.isError ? pesanError(preview.error) : null}
-        />
-      </Col>
-    </Row>
+                )}
+              </Bagian>
+              <Space>
+                <Button type="primary" htmlType="submit" size="large" icon={<SendOutlined />} loading={submit.isPending} disabled={!valid}>
+                  Ajukan Permohonan
+                </Button>
+                <Button size="large" onClick={() => { form.resetFields(); setValid(false); }} disabled={submit.isPending}>
+                  Kosongkan
+                </Button>
+              </Space>
+            </Form>
+          </Card>
+        </Col>
+        <Col xs={24} lg={10}>
+          <div className="okp-sticky">
+            <PreviewCard
+              aktif={!!previewReq}
+              data={preview.data}
+              memuat={preview.isFetching}
+              error={preview.isError ? pesanError(preview.error) : null}
+            />
+          </div>
+        </Col>
+      </Row>
+    </Halaman>
+  );
+}
+
+function Bagian({ no, judul, children }: { no: number; judul: string; children: ReactNode }) {
+  return (
+    <section style={{ marginBottom: 8 }}>
+      <Divider titlePlacement="start" style={{ marginTop: no === 1 ? 0 : 8 }}>
+        <Space size={8}><span className="okp-nomor-langkah">{no}</span>{judul}</Space>
+      </Divider>
+      {children}
+    </section>
   );
 }
 
@@ -220,7 +261,7 @@ function PreviewCard({ aktif, data, memuat, error }: { aktif: boolean; data?: Pe
       extra={memuat ? <Space><Spin size="small" /><Typography.Text type="secondary">menghitung…</Typography.Text></Space> : data && <Tag>PKS v{data.pksVersi}</Tag>}
     >
       {!aktif ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Pilih PKS lalu isi plafond, tenor (dan margin) untuk melihat perhitungan." />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Isi plafond, tenor (dan margin) lalu pilih PKS untuk melihat perhitungan IJK." />
       ) : error ? (
         <Alert type="error" showIcon title="Preview gagal" description={error} />
       ) : !data ? (
@@ -232,8 +273,8 @@ function PreviewCard({ aktif, data, memuat, error }: { aktif: boolean; data?: Pe
             <JenisTag jenis={data.jenis} besar />
           </Space>
           <Row gutter={[16, 16]}>
-            <Col span={12}><Statistic title="Nilai Penjaminan" value={data.nilaiPenjaminan} formatter={(v) => formatRupiah(Number(v))} /></Col>
-            <Col span={12}><Statistic title="IJK" value={data.ijk} formatter={(v) => formatRupiah(Number(v))} /></Col>
+            <Col span={12}><Statistic title="Nilai Penjaminan" value={data.nilaiPenjaminan} formatter={(v) => <span className="okp-uang-besar">{formatRupiah(Number(v))}</span>} /></Col>
+            <Col span={12}><Statistic title="IJK" value={data.ijk} formatter={(v) => <span className="okp-uang-besar">{formatRupiah(Number(v))}</span>} /></Col>
           </Row>
           <Divider style={{ margin: '16px 0' }} />
           <Descriptions column={1} size="small">

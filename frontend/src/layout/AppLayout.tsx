@@ -1,7 +1,7 @@
 import {
   ApiOutlined, AuditOutlined, CheckOutlined, DashboardOutlined, DownOutlined, FileAddOutlined, FileProtectOutlined,
-  FileSearchOutlined, InboxOutlined, LoginOutlined, MonitorOutlined, NodeIndexOutlined, SafetyCertificateOutlined,
-  SettingOutlined, SwapOutlined, UnorderedListOutlined,
+  FileSearchOutlined, InboxOutlined, LoginOutlined, NodeIndexOutlined, SafetyCertificateOutlined, SwapOutlined,
+  UnorderedListOutlined,
 } from '@ant-design/icons';
 import { Dropdown, Layout, Menu, Tag, Tooltip, type MenuProps } from 'antd';
 import { ROLE_APPROVER_PENJAMINAN, useTugas } from '../api/penjaminan';
@@ -19,21 +19,31 @@ const MOCK = import.meta.env.VITE_USE_MOCK === 'false' ? [] : ringkasMock(mocked
 
 type Item = Required<MenuProps>['items'][number];
 
+// Sidebar per grup (docs/07 §3): Penjaminan · Klaim · Konfigurasi · Monitor.
 const MENU_INTERNAL: Item[] = [
   { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
-  { key: '/penjaminan', icon: <SafetyCertificateOutlined />, label: 'Penjaminan' },
-  { key: '/persetujuan', icon: <InboxOutlined />, label: 'Inbox Persetujuan' },
-  { key: '/klaim', icon: <FileProtectOutlined />, label: 'Klaim' },
   {
-    key: 'konfigurasi', icon: <SettingOutlined />, label: 'Konfigurasi',
+    type: 'group', key: 'g-penjaminan', label: 'Penjaminan',
     children: [
-      { key: '/konfigurasi/pks', icon: <FileSearchOutlined />, label: 'PKS' },
-      { key: '/konfigurasi/matriks', icon: <NodeIndexOutlined />, label: 'Matriks Kewenangan' },
-      { key: '/konfigurasi/koneksi', icon: <ApiOutlined />, label: 'Koneksi' },
+      { key: '/penjaminan/baru', icon: <FileAddOutlined />, label: 'Permohonan Baru' },
+      { key: '/penjaminan', icon: <SafetyCertificateOutlined />, label: 'Daftar Permohonan' },
+      { key: '/persetujuan', icon: <InboxOutlined />, label: 'Inbox Persetujuan' },
     ],
   },
   {
-    key: 'monitor', icon: <MonitorOutlined />, label: 'Monitor',
+    type: 'group', key: 'g-klaim', label: 'Klaim',
+    children: [{ key: '/klaim', icon: <FileProtectOutlined />, label: 'Daftar Klaim' }],
+  },
+  {
+    type: 'group', key: 'g-konfigurasi', label: 'Konfigurasi',
+    children: [
+      { key: '/konfigurasi/pks', icon: <FileSearchOutlined />, label: 'PKS' },
+      { key: '/konfigurasi/matriks', icon: <NodeIndexOutlined />, label: 'Matriks Kewenangan' },
+      { key: '/konfigurasi/koneksi', icon: <ApiOutlined />, label: 'Connection Registry' },
+    ],
+  },
+  {
+    type: 'group', key: 'g-monitor', label: 'Monitor',
     children: [
       { key: '/monitor/audit', icon: <AuditOutlined />, label: 'Audit Trail' },
       { key: '/monitor/integrasi', icon: <SwapOutlined />, label: 'Log Integrasi' },
@@ -48,10 +58,22 @@ const MENU_MITRA: Item[] = [
   { key: '/penjaminan', icon: <UnorderedListOutlined />, label: 'Daftar Permohonan' },
 ];
 
-const ALL_KEYS = [
-  '/penjaminan/baru', '/penjaminan', '/persetujuan', '/klaim', '/konfigurasi/pks', '/konfigurasi/matriks', '/konfigurasi/koneksi',
-  '/monitor/audit', '/monitor/integrasi', '/monitor/event-fah',
-];
+/** Semua key rute di menu, terpanjang dulu agar /penjaminan/baru menang atas /penjaminan. */
+const ALL_KEYS = MENU_INTERNAL.flatMap((it) => (it && 'children' in it && it.children ? it.children : [it]))
+  .map((it) => String(it?.key))
+  .filter((k) => k.startsWith('/') && k !== '/')
+  .sort((a, b) => b.length - a.length);
+
+/** Tambahkan badge jumlah tugas ke item menu tertentu. */
+function denganBadge(items: Item[], badge: Record<string, number | undefined>): Item[] {
+  return items.map((it) => {
+    if (!it) return it;
+    if ('children' in it && it.children) return { ...it, children: denganBadge(it.children as Item[], badge) } as Item;
+    const n = badge[String(it.key)];
+    if (!n || !('label' in it)) return it;
+    return { ...it, label: <span className="okp-menu-badge">{it.label as string} <TugasBadge n={n} /></span> } as Item;
+  });
+}
 
 export default function AppLayout() {
   const { session, hasRole, login, logout } = useAuth();
@@ -63,30 +85,13 @@ export default function AppLayout() {
   const roleApprover = session?.roles.find((r) => ROLE_APPROVER_PENJAMINAN.includes(r));
   const jumlahInbox = useTugas(roleApprover).data?.length;
   const items = useMemo<Item[]>(
-    () =>
-      mitra
-        ? MENU_MITRA
-        : MENU_INTERNAL.map((it) =>
-            it?.key === '/persetujuan' && jumlahInbox
-              ? {
-                  ...it,
-                  label: (
-                    <span className="okp-menu-badge">
-                      Inbox Persetujuan <TugasBadge n={jumlahInbox} />
-                    </span>
-                  ),
-                }
-              : it,
-          ) as Item[],
+    () => (mitra ? MENU_MITRA : denganBadge(MENU_INTERNAL, { '/persetujuan': jumlahInbox })),
     [mitra, jumlahInbox],
   );
   const [gantiTerbuka, setGantiTerbuka] = useState(false);
   const tugas = useJumlahTugas(gantiTerbuka);
 
   const selected = useMemo(() => ALL_KEYS.find((k) => pathname === k || pathname.startsWith(`${k}/`)) ?? '/', [pathname]);
-  const [openKeys, setOpenKeys] = useState<string[]>(() =>
-    pathname.startsWith('/konfigurasi') ? ['konfigurasi'] : pathname.startsWith('/monitor') ? ['monitor'] : [],
-  );
 
   // "Ganti pengguna" per alur: badge langkah/tugas, centang pengguna aktif, tautan ke halaman masuk.
   const gantiItems: MenuProps['items'] = [
@@ -171,14 +176,14 @@ export default function AppLayout() {
             mode="inline"
             items={items}
             selectedKeys={[selected]}
-            openKeys={openKeys}
-            onOpenChange={setOpenKeys}
             onClick={(e) => nav(e.key)}
             style={{ borderInlineEnd: 0, paddingTop: 8 }}
           />
         </Layout.Sider>
-        <Layout.Content style={{ margin: 24 }}>
-          <Outlet />
+        <Layout.Content style={{ padding: 24 }}>
+          <div className="okp-konten">
+            <Outlet />
+          </div>
         </Layout.Content>
       </Layout>
     </Layout>

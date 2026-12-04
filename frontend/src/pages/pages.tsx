@@ -1,5 +1,5 @@
 // Halaman kerangka C1: setiap menu sudah memanggil API lewat TanStack Query (MSW atau backend asli).
-import { Button, Card, Col, Result, Row, Space, Statistic, Tag, Typography } from 'antd';
+import { Button, Card, Col, Result, Row, Statistic, Tag, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { klaim, originasi, sertifikat } from '../api/client';
@@ -7,6 +7,7 @@ import type {
   AuditTrail, IntegrationLog, Klaim, Koneksi, MatriksBaris, OutboxEvent, Permohonan, PksRingkas, TagihanIjk,
 } from '../api/types';
 import { formatRupiah, formatTanggal, formatWaktu, NadaTag, StatusTag } from '../utils/format';
+import Halaman from '../layout/Halaman';
 import DataTablePage from './DataTablePage';
 
 export function DashboardPage() {
@@ -16,23 +17,23 @@ export function DashboardPage() {
   const list = permohonan.data ?? [];
   const totalNilai = list.filter((p) => p.status === 'DISETUJUI').reduce((s, p) => s + p.nilaiPenjaminan, 0);
   return (
-    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-      <Typography.Title level={3} style={{ margin: 0 }}>Dashboard</Typography.Title>
+    <Halaman judul="Dashboard" deskripsi="Ringkasan permohonan, tagihan IJK dan klaim (data dummy POC).">
       <Row gutter={[16, 16]}>
         <Col xs={24} md={6}><Card><Statistic title="Permohonan" value={list.length} loading={permohonan.isLoading} /></Card></Col>
         <Col xs={24} md={6}><Card><Statistic title="Menunggu Persetujuan" value={list.filter((p) => p.status === 'MENUNGGU_PERSETUJUAN').length} /></Card></Col>
         <Col xs={24} md={6}><Card><Statistic title="Tagihan IJK Belum Bayar" value={(tagihan.data ?? []).filter((t) => t.status === 'BELUM_BAYAR').length} loading={tagihan.isLoading} /></Card></Col>
         <Col xs={24} md={6}><Card><Statistic title="Klaim" value={(klaimQ.data ?? []).length} loading={klaimQ.isLoading} /></Card></Col>
       </Row>
-      <Card><Statistic title="Total Nilai Penjaminan Disetujui" value={totalNilai} formatter={(v) => formatRupiah(Number(v))} /></Card>
-    </Space>
+      <Card><Statistic title="Total Nilai Penjaminan Disetujui" value={totalNilai} formatter={(v) => <span className="okp-uang-besar">{formatRupiah(Number(v))}</span>} /></Card>
+    </Halaman>
   );
 }
 
 export function KlaimPage() {
   return (
     <DataTablePage<Klaim>
-      judul="Klaim"
+      judul="Daftar Klaim"
+      grup="Klaim"
       queryKey={['klaim']}
       queryFn={() => klaim.get('/klaim')}
       rowKey="id"
@@ -51,6 +52,7 @@ export function PksPage() {
   return (
     <DataTablePage<PksRingkas>
       judul="Konfigurasi PKS"
+      grup="Konfigurasi"
       keterangan="Parameter PKS berversi; perubahan melalui draft → persetujuan (maker-checker)."
       queryKey={['pks']}
       queryFn={() => originasi.get('/pks')}
@@ -78,6 +80,7 @@ export function MatriksPage() {
   return (
     <DataTablePage<MatriksBaris>
       judul="Matriks Kewenangan"
+      grup="Konfigurasi"
       keterangan="Level dibutuhkan = semua baris dengan nilai minimum < nilai penjaminan / klaim."
       queryKey={['matriks']}
       queryFn={fetchAll}
@@ -97,6 +100,7 @@ export function KoneksiPage() {
   return (
     <DataTablePage<Koneksi>
       judul="Connection Registry"
+      grup="Konfigurasi"
       keterangan="Endpoint integrasi dan koneksi basis data yang dipakai saat runtime – berubah tanpa restart."
       queryKey={['koneksi']}
       queryFn={() => originasi.get('/koneksi')}
@@ -117,6 +121,7 @@ export function AuditPage() {
   return (
     <DataTablePage<AuditTrail>
       judul="Audit Trail"
+      grup="Monitor"
       queryKey={['audit']}
       queryFn={() => originasi.get('/audit')}
       rowKey="id"
@@ -135,6 +140,7 @@ export function IntegrasiPage() {
   return (
     <DataTablePage<IntegrationLog>
       judul="Log Integrasi"
+      grup="Monitor"
       queryKey={['integration-log']}
       queryFn={() => originasi.get('/integration-log')}
       rowKey="id"
@@ -163,6 +169,7 @@ export function EventFahPage() {
   return (
     <DataTablePage<OutboxEvent>
       judul="Event FAH"
+      grup="Monitor"
       keterangan="Event yang sudah dipublikasikan ke Kafka (dari tabel outbox sertifikat-ijk dan klaim)."
       queryKey={['outbox']}
       queryFn={fetchAll}

@@ -425,3 +425,91 @@ body {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* Area kerja (docs/07 §3): lebar konten maks ±1280 px, judul 26 px semibold, deskripsi satu baris. */
+.okp-konten {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.okp-halaman {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.okp-halaman__kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.okp-halaman__jejak {
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.okp-halaman h2.okp-halaman__judul {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 34px;
+}
+.okp-halaman__deskripsi {
+  margin-top: 2px;
+  color: #5a6169;
+  font-size: 14px;
+}
+.okp-halaman__aksi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Filter chip status di atas tabel (docs/07 §4). */
+.okp-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.okp-filter .ant-tag-checkable {
+  margin: 0;
+  padding: 3px 12px;
+  border: 1px solid #e3e5e8;
+  border-radius: 999px;
+  font-size: 13px;
+  background: #fff;
+}
+.okp-filter .ant-tag-checkable-checked {
+  border-color: #f4b3be;
+  background: #fde7ea;
+  color: #b8001f;
+}
+
+/* Uang paling menonjol (docs/07 §1). */
+.okp-uang-besar {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.okp-baris-klik {
+  cursor: pointer;
+}
+
+/* Kartu preview IJK menempel saat form di-scroll. */
+.okp-sticky {
+  position: sticky;
+  top: 16px;
+}
+.okp-nomor-langkah {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #e30427;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}

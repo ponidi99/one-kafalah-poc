@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { pesanError } from '../../api/client';
 import { useSelesaikanTugas } from '../../api/penjaminan';
 import type { KeputusanTugas as Keputusan, TugasPenjaminan } from '../../api/types';
-import { formatRupiah } from '../../utils/format';
+import { formatRupiah, labelJabatan, labelStatus } from '../../utils/format';
 
 /** Tombol Setuju / Tolak + modal catatan untuk satu tugas persetujuan (dipakai di inbox dan detail permohonan). */
 export default function KeputusanTugas({ tugas, size }: { tugas: TugasPenjaminan; size?: 'small' | 'middle' | 'large' }) {
@@ -25,7 +25,7 @@ export default function KeputusanTugas({ tugas, size }: { tugas: TugasPenjaminan
       { taskId: tugas.taskId, keputusan, catatan: catatan.trim() || undefined },
       {
         onSuccess: (r) => {
-          message.success(`${tugas.nomorPermohonan}: ${keputusan === 'SETUJU' ? 'disetujui' : 'ditolak'} level ${tugas.level} – status ${r.status.replaceAll('_', ' ')}`);
+          message.success(`${tugas.nomorPermohonan}: ${keputusan === 'SETUJU' ? 'disetujui' : 'ditolak'} level ${tugas.level} – status ${labelStatus(r.status)}`);
           tutup();
         },
         onError: (e) => message.error(pesanError(e)),
@@ -37,7 +37,7 @@ export default function KeputusanTugas({ tugas, size }: { tugas: TugasPenjaminan
     <>
       <Space>
         <Button type="primary" size={size} icon={<CheckOutlined />} onClick={() => setKeputusan('SETUJU')}>Setuju</Button>
-        <Button danger size={size} icon={<CloseOutlined />} onClick={() => setKeputusan('TOLAK')}>Tolak</Button>
+        <Button danger variant="outlined" size={size} icon={<CloseOutlined />} onClick={() => setKeputusan('TOLAK')}>Tolak</Button>
       </Space>
       <Modal
         open={!!keputusan}
@@ -50,7 +50,7 @@ export default function KeputusanTugas({ tugas, size }: { tugas: TugasPenjaminan
         destroyOnHidden
       >
         <Typography.Paragraph>
-          Level {tugas.level} ({tugas.jabatan.replaceAll('_', ' ')}) · nilai penjaminan <b>{formatRupiah(tugas.nilaiPenjaminan)}</b>
+          Level {tugas.level} ({labelJabatan(tugas.jabatan)}) · nilai penjaminan <b>{formatRupiah(tugas.nilaiPenjaminan)}</b>
         </Typography.Paragraph>
         <Input.TextArea
           autoFocus

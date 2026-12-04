@@ -13,6 +13,7 @@ export const WARNA = {
   border: '#E3E5E8',
   latar: '#F6F7F9',
   netral: '#EEF0F2',
+  ikonRedup: '#9AA1A9', // ikon empty state / langkah antre (dekoratif)
   putih: '#FFFFFF',
 } as const;
 

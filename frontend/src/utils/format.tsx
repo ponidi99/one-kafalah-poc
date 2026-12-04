@@ -60,7 +60,36 @@ const NADA_STATUS: Record<string, Nada> = {
   KLAIM: 'ungu',
   DRAFT: 'netral',
   NONAKTIF: 'netral',
+  TERKIRIM: 'sukses',
 };
+
+/** Label bisnis untuk enum status (docs/07 §1: tidak menampilkan enum mentah). */
+const LABEL_STATUS: Record<string, string> = {
+  MENUNGGU_PERSETUJUAN: 'Menunggu Persetujuan',
+  DISETUJUI: 'Disetujui',
+  DITOLAK: 'Ditolak',
+  DITOLAK_SISTEM: 'Ditolak Sistem',
+  BELUM_BAYAR: 'Belum Bayar',
+  LUNAS: 'Lunas',
+  AKTIF: 'Aktif',
+  NONAKTIF: 'Nonaktif',
+  DRAFT: 'Draft',
+  SETUJU: 'Setuju',
+  TOLAK: 'Tolak',
+  SUKSES: 'Sukses',
+  GAGAL: 'Gagal',
+  KLAIM: 'Diklaim',
+  TERBIT: 'Terbit',
+  DIPROSES: 'Diproses',
+  TERKIRIM: 'Terkirim',
+};
+
+export const labelStatus = (s: string) =>
+  LABEL_STATUS[s] ?? s.toLowerCase().replaceAll('_', ' ').replace(/^\w/, (c) => c.toUpperCase());
+
+/** "KEPALA_CABANG" -> "Kepala Cabang". */
+export const labelJabatan = (j?: string | null) =>
+  j ? j.toLowerCase().split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '-';
 
 /** Tag berwarna dengan latar lembut, teks dan border sewarna. */
 export function NadaTag({ nada, icon, children, style }: { nada: Nada; icon?: ReactNode; children: ReactNode; style?: CSSProperties }) {
@@ -77,7 +106,7 @@ export function StatusTag({ status }: { status?: string | null }) {
   const nada = NADA_STATUS[status] ?? 'netral';
   return (
     <NadaTag nada={nada} icon={IKON_NADA[nada]}>
-      {status.replaceAll('_', ' ')}
+      {labelStatus(status)}
     </NadaTag>
   );
 }

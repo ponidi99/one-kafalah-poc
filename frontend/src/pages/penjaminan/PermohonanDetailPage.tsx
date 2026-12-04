@@ -1,16 +1,17 @@
-import { ArrowLeftOutlined, CheckCircleFilled, ClockCircleOutlined, CloseCircleFilled } from '@ant-design/icons';
+import { CheckCircleFilled, ClockCircleOutlined, CloseCircleFilled } from '@ant-design/icons';
 import { Alert, Button, Card, Col, Descriptions, List, Result, Row, Skeleton, Space, Timeline, Typography } from 'antd';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { pesanError } from '../../api/client';
 import { ROLE_APPROVER_PENJAMINAN, usePermohonan, useTugas } from '../../api/penjaminan';
 import type { Permohonan } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
-import { NADA } from '../../theme';
-import { formatPersen, formatRupiah, formatTanggal, formatWaktu, JenisTag, NadaTag, StatusTag } from '../../utils/format';
+import { NADA, WARNA } from '../../theme';
+import Halaman from '../../layout/Halaman';
+import { formatPersen, formatRupiah, formatTanggal, formatWaktu, JenisTag, labelJabatan, NadaTag, StatusTag } from '../../utils/format';
 import KeputusanTugas from './KeputusanTugas';
 
 const ASAL: Record<string, string> = { BARU: 'Baru', EX_JPAS: 'Ex-JPAS', EX_JSR: 'Ex-JSR' };
-const jabatan = (j: string) => j.replaceAll('_', ' ');
+const jabatan = labelJabatan;
 
 export default function PermohonanDetailPage() {
   const id = Number(useParams().id);
@@ -34,18 +35,14 @@ export default function PermohonanDetailPage() {
   const p = q.data;
 
   return (
-    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <Card
-        title={
-          <Space wrap>
-            <Link to="/penjaminan"><Button type="text" icon={<ArrowLeftOutlined />} /></Link>
-            <Typography.Title level={4} style={{ margin: 0 }}>{p.nomor}</Typography.Title>
-            <StatusTag status={p.status} />
-            <JenisTag jenis={p.jenis} />
-          </Space>
-        }
-        extra={tugasSaya && <KeputusanTugas tugas={tugasSaya} />}
-      >
+    <Halaman
+      judul={p.nomor}
+      deskripsi={`${p.namaTerjamin ?? '-'} · ${p.nomorPks ?? 'PKS'} versi ${p.pksVersi}`}
+      jejak={[{ title: 'Penjaminan' }, { title: 'Daftar Permohonan', to: '/penjaminan' }]}
+      tag={<><StatusTag status={p.status} /><JenisTag jenis={p.jenis} /></>}
+      aksi={tugasSaya && <KeputusanTugas tugas={tugasSaya} size="large" />}
+    >
+      <Card>
         {tugasSaya && (
           <Alert
             type="info"
@@ -75,8 +72,8 @@ export default function PermohonanDetailPage() {
           <Descriptions.Item label="Diajukan">{formatWaktu(p.dibuatPada)}{p.dibuatOleh ? ` oleh ${p.dibuatOleh}` : ''}</Descriptions.Item>
         </Descriptions>
         <Descriptions bordered size="small" column={{ xs: 1, md: 2, xl: 5 }} style={{ marginTop: 16 }}>
-          <Descriptions.Item label="Nilai Penjaminan"><b>{formatRupiah(p.nilaiPenjaminan)}</b></Descriptions.Item>
-          <Descriptions.Item label="IJK"><b>{formatRupiah(p.ijk)}</b></Descriptions.Item>
+          <Descriptions.Item label="Nilai Penjaminan"><span className="okp-uang-besar" style={{ fontSize: 18 }}>{formatRupiah(p.nilaiPenjaminan)}</span></Descriptions.Item>
+          <Descriptions.Item label="IJK"><span className="okp-uang-besar" style={{ fontSize: 18 }}>{formatRupiah(p.ijk)}</span></Descriptions.Item>
           <Descriptions.Item label="Meterai">{formatRupiah(p.biayaMeterai)}</Descriptions.Item>
           <Descriptions.Item label="Administrasi">{formatRupiah(p.biayaAdministrasi)}</Descriptions.Item>
           <Descriptions.Item label="Service Charge"><b>{formatRupiah(p.serviceCharge)}</b></Descriptions.Item>
@@ -95,7 +92,7 @@ export default function PermohonanDetailPage() {
           </Card>
         </Col>
       </Row>
-    </Space>
+    </Halaman>
   );
 }
 
@@ -146,7 +143,7 @@ function RiwayatPersetujuan({ p }: { p: Permohonan }) {
       ),
     })),
     ...menunggu.map((l, i) => ({
-      color: i === 0 ? NADA.info.fg : '#9AA1A9',
+      color: i === 0 ? NADA.info.fg : WARNA.ikonRedup,
       icon: i === 0 ? <ClockCircleOutlined /> : undefined,
       content: (
         <Typography.Text type={i === 0 ? undefined : 'secondary'}>
