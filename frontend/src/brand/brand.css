@@ -513,3 +513,10 @@ body {
   font-size: 12px;
   font-weight: 700;
 }
+.okp-ringkasan-uang {
+  margin-top: 16px;
+  padding: 16px 8px 4px;
+  border: 1px solid #e3e5e8;
+  border-radius: 10px;
+  background: #f6f7f9;
+}

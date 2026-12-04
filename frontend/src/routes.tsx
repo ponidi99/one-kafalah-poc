@@ -10,6 +10,9 @@ import InboxPage from './pages/penjaminan/InboxPage';
 import PermohonanBaruPage from './pages/penjaminan/PermohonanBaruPage';
 import PermohonanDetailPage from './pages/penjaminan/PermohonanDetailPage';
 import PermohonanListPage from './pages/penjaminan/PermohonanListPage';
+import SertifikatDetailPage from './pages/sertifikat/SertifikatDetailPage';
+import SertifikatListPage from './pages/sertifikat/SertifikatListPage';
+import TagihanPage from './pages/sertifikat/TagihanPage';
 
 /** Mitra hanya boleh membuka halaman permohonan; halaman lain diarahkan ke "Permohonan Baru". */
 function Internal({ children }: { children: ReactNode }) {
@@ -27,6 +30,9 @@ export default function AppRoutes() {
         <Route path="penjaminan/baru" element={<PermohonanBaruPage />} />
         <Route path="penjaminan/:id" element={<PermohonanDetailPage />} />
         <Route path="persetujuan" element={<Internal><InboxPage /></Internal>} />
+        <Route path="tagihan-ijk" element={<Internal><TagihanPage /></Internal>} />
+        <Route path="sertifikat" element={<Internal><SertifikatListPage /></Internal>} />
+        <Route path="sertifikat/:id" element={<Internal><SertifikatDetailPage /></Internal>} />
         <Route path="klaim" element={<Internal><KlaimPage /></Internal>} />
         <Route path="konfigurasi">
           <Route index element={<Navigate to="pks" replace />} />

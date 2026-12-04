@@ -1,11 +1,12 @@
 import { CheckCircleFilled, ClockCircleOutlined, CloseCircleFilled } from '@ant-design/icons';
-import { Alert, Button, Card, Col, Descriptions, List, Result, Row, Skeleton, Space, Timeline, Typography } from 'antd';
-import { useNavigate, useParams } from 'react-router';
+import { Alert, Button, Card, Col, Descriptions, List, Result, Row, Skeleton, Space, Statistic, Timeline, Typography } from 'antd';
+import { Link, useNavigate, useParams } from 'react-router';
 import { pesanError } from '../../api/client';
 import { ROLE_APPROVER_PENJAMINAN, usePermohonan, useTugas } from '../../api/penjaminan';
 import type { Permohonan } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { NADA, WARNA } from '../../theme';
+import { useSertifikatList, useTagihanList } from '../../api/sertifikat';
 import Halaman from '../../layout/Halaman';
 import { formatPersen, formatRupiah, formatTanggal, formatWaktu, JenisTag, labelJabatan, NadaTag, StatusTag } from '../../utils/format';
 import KeputusanTugas from './KeputusanTugas';
@@ -43,6 +44,7 @@ export default function PermohonanDetailPage() {
       aksi={tugasSaya && <KeputusanTugas tugas={tugasSaya} size="large" />}
     >
       <Card>
+        {p.status === 'DISETUJUI' && !session?.roles.includes('MITRA') && <TagihanSertifikat permohonanId={p.id} />}
         {tugasSaya && (
           <Alert
             type="info"
@@ -71,13 +73,12 @@ export default function PermohonanDetailPage() {
           <Descriptions.Item label="Tanggal Akad">{formatTanggal(p.tanggalAkad)}</Descriptions.Item>
           <Descriptions.Item label="Diajukan">{formatWaktu(p.dibuatPada)}{p.dibuatOleh ? ` oleh ${p.dibuatOleh}` : ''}</Descriptions.Item>
         </Descriptions>
-        <Descriptions bordered size="small" column={{ xs: 1, md: 2, xl: 5 }} style={{ marginTop: 16 }}>
-          <Descriptions.Item label="Nilai Penjaminan"><span className="okp-uang-besar" style={{ fontSize: 18 }}>{formatRupiah(p.nilaiPenjaminan)}</span></Descriptions.Item>
-          <Descriptions.Item label="IJK"><span className="okp-uang-besar" style={{ fontSize: 18 }}>{formatRupiah(p.ijk)}</span></Descriptions.Item>
-          <Descriptions.Item label="Meterai">{formatRupiah(p.biayaMeterai)}</Descriptions.Item>
-          <Descriptions.Item label="Administrasi">{formatRupiah(p.biayaAdministrasi)}</Descriptions.Item>
-          <Descriptions.Item label="Service Charge"><b>{formatRupiah(p.serviceCharge)}</b></Descriptions.Item>
-        </Descriptions>
+        <Row gutter={[16, 16]} className="okp-ringkasan-uang">
+          <Col xs={12} md={6}><Statistic title="Nilai Penjaminan" value={p.nilaiPenjaminan} formatter={(v) => <span className="okp-uang-besar">{formatRupiah(Number(v))}</span>} /></Col>
+          <Col xs={12} md={6}><Statistic title="IJK" value={p.ijk} formatter={(v) => <span className="okp-uang-besar">{formatRupiah(Number(v))}</span>} /></Col>
+          <Col xs={12} md={6}><Statistic title="Meterai + Administrasi" value={(p.biayaMeterai ?? 0) + (p.biayaAdministrasi ?? 0)} formatter={(v) => formatRupiah(Number(v))} /></Col>
+          <Col xs={12} md={6}><Statistic title="Service Charge" value={p.serviceCharge} formatter={(v) => <b>{formatRupiah(Number(v))}</b>} /></Col>
+        </Row>
       </Card>
 
       <Row gutter={[16, 16]}>
@@ -155,4 +156,32 @@ function RiwayatPersetujuan({ p }: { p: Permohonan }) {
   if (!items.length)
     return <Typography.Text type="secondary">{p.status === 'MENUNGGU_PERSETUJUAN' ? 'Menunggu persetujuan berjenjang.' : 'Belum ada keputusan.'}</Typography.Text>;
   return <Timeline items={items} />;
+}
+
+/** Langkah berikutnya setelah disetujui: tagihan IJK → bayar → sertifikat (alur demo UC1). */
+function TagihanSertifikat({ permohonanId }: { permohonanId: number }) {
+  const tagihan = useTagihanList().data?.find((t) => t.permohonanId === permohonanId);
+  const sertifikat = useSertifikatList().data?.find((x) => x.permohonanId === permohonanId);
+  if (sertifikat)
+    return (
+      <Alert
+        type="success"
+        showIcon
+        style={{ marginBottom: 16 }}
+        title={<>Sertifikat Kafalah <b>{sertifikat.nomor}</b> sudah terbit</>}
+        action={<Link to={`/sertifikat/${sertifikat.id}`}><Button type="primary">Lihat Sertifikat & PDF</Button></Link>}
+      />
+    );
+  if (tagihan)
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        style={{ marginBottom: 16 }}
+        title={<>Tagihan IJK {formatRupiah(tagihan.totalTagihan)} – <StatusTag status={tagihan.status} /></>}
+        description="Sertifikat terbit setelah tagihan dibayar."
+        action={<Link to="/tagihan-ijk"><Button type="primary">Ke Tagihan IJK</Button></Link>}
+      />
+    );
+  return null;
 }

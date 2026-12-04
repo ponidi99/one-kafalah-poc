@@ -1,10 +1,11 @@
 import {
-  ApiOutlined, AuditOutlined, CheckOutlined, DashboardOutlined, DownOutlined, FileAddOutlined, FileProtectOutlined,
+  ApiOutlined, AuditOutlined, CheckOutlined, CreditCardOutlined, FileDoneOutlined, DashboardOutlined, DownOutlined, FileAddOutlined, FileProtectOutlined,
   FileSearchOutlined, InboxOutlined, LoginOutlined, NodeIndexOutlined, SafetyCertificateOutlined, SwapOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
 import { Dropdown, Layout, Menu, Tag, Tooltip, type MenuProps } from 'antd';
 import { ROLE_APPROVER_PENJAMINAN, useTugas } from '../api/penjaminan';
+import { useTagihanBelumBayar } from '../api/sertifikat';
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
@@ -28,6 +29,8 @@ const MENU_INTERNAL: Item[] = [
       { key: '/penjaminan/baru', icon: <FileAddOutlined />, label: 'Permohonan Baru' },
       { key: '/penjaminan', icon: <SafetyCertificateOutlined />, label: 'Daftar Permohonan' },
       { key: '/persetujuan', icon: <InboxOutlined />, label: 'Inbox Persetujuan' },
+      { key: '/tagihan-ijk', icon: <CreditCardOutlined />, label: 'Tagihan IJK' },
+      { key: '/sertifikat', icon: <FileDoneOutlined />, label: 'Sertifikat' },
     ],
   },
   {
@@ -84,9 +87,10 @@ export default function AppLayout() {
   // Badge merah jumlah tugas di "Inbox Persetujuan" (docs/07 §3); error / endpoint belum ada = tanpa badge.
   const roleApprover = session?.roles.find((r) => ROLE_APPROVER_PENJAMINAN.includes(r));
   const jumlahInbox = useTugas(roleApprover).data?.length;
+  const jumlahTagihan = useTagihanBelumBayar(!mitra);
   const items = useMemo<Item[]>(
-    () => (mitra ? MENU_MITRA : denganBadge(MENU_INTERNAL, { '/persetujuan': jumlahInbox })),
-    [mitra, jumlahInbox],
+    () => (mitra ? MENU_MITRA : denganBadge(MENU_INTERNAL, { '/persetujuan': jumlahInbox, '/tagihan-ijk': jumlahTagihan })),
+    [mitra, jumlahInbox, jumlahTagihan],
   );
   const [gantiTerbuka, setGantiTerbuka] = useState(false);
   const tugas = useJumlahTugas(gantiTerbuka);

@@ -28,3 +28,23 @@ Ditambahkan sekarang:
 - Warna abu ikon dipindah ke `WARNA.ikonRedup` (tidak ada hex di halaman).
 
 Cek: `tsc -b` OK, `npm run build` OK. Deploy: tertunda (belum login).
+
+## Langkah 2 – C3 Sertifikat & IJK – 4 Des 2026
+- Endpoint dipakai (sertifikat-ijk, dari `TagihanIjkController`/`SertifikatController` di `ws-b/sertifikat-klaim`, sudah
+  di-deploy menurut docs/progress/ws-b.md B3/B5): `GET /api/tagihan-ijk?status=`, `POST /api/tagihan-ijk/{id}/bayar`,
+  `GET /api/sertifikat`, `GET /api/sertifikat/{id}`, `GET /api/sertifikat/detail?nomor=`, `GET /api/sertifikat/{id}/pdf`.
+  Nomor sertifikat berisi `/` → tidak pernah dipakai sebagai segmen path (sesuai docs/02 §2 di branch ws-b).
+- Halaman **Tagihan IJK** (`/tagihan-ijk`): filter chip Belum Bayar/Lunas + cari, rincian IJK/meterai+admin/total,
+  tombol **Konfirmasi Bayar** → modal "Konfirmasi Bayar (simulasi IFG Pay)" berisi rincian → banner hasil (referensi
+  IFG Pay, nomor sertifikat) dengan tombol **Lihat Sertifikat & PDF**; tagihan lunas menautkan sertifikatnya. Badge
+  jumlah tagihan belum bayar di menu.
+- **Sertifikat** (`/sertifikat`): filter Aktif/Diklaim, cari, nomor bisa disalin; **detail** (`/sertifikat/:id`): data
+  sertifikat + preview PDF di iframe (`components/PdfViewer`: PDF diambil via axios sebagai Blob → object URL, tombol
+  Unduh dan Buka di tab baru; dipakai lagi untuk SK Klaim).
+- Detail permohonan DISETUJUI (internal): banner langkah berikutnya (tagihan belum bayar → Ke Tagihan IJK; sudah
+  terbit → Lihat Sertifikat & PDF). Ringkasan uang di detail jadi baris angka besar (tidak terpotong).
+- Mock MSW `sertifikat:tagihan` disamakan dengan `TagihanView`/`SertifikatView`/`HasilBayar`; PDF mock dibuat di
+  browser (`mocks/pdf.ts`).
+- Cek: `tsc -b` + `npm run build` OK. Alur UC1 di dev server dengan mock (Playwright headless, 1366 px): isi Kasus A →
+  Ajukan → detail (CAC, tagihan belum bayar) → Tagihan IJK → Konfirmasi Bayar → banner → detail sertifikat; PDF dari
+  iframe diekstrak dan valid (1 halaman). Deploy ke `onekafalah-dev`: tertunda (belum login).

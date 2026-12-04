@@ -253,25 +253,65 @@ export interface IjkHitungResponse {
   jadwal?: { bulan: number; outstandingAwal: number; ijkBulan: number }[];
 }
 
+/** GET /api/tagihan-ijk (sertifikat-ijk TagihanView). */
 export interface TagihanIjk {
   id: number;
   permohonanId: number;
   nomorPermohonan: string;
+  nik?: string;
   namaTerjamin: string;
+  jumlahIjk?: number;
+  biayaMeterai?: number;
+  biayaAdministrasi?: number;
   totalTagihan: number;
-  status: string;
+  status: 'BELUM_BAYAR' | 'LUNAS' | string;
+  referensiBayar?: string | null;
+  dibayarPada?: string | null;
+  dibuatPada?: string;
 }
 
+/** POST /api/tagihan-ijk/{id}/bayar (TagihanService.HasilBayar). */
+export interface HasilBayar {
+  tagihanId: number;
+  status: string;
+  referensiBayar?: string;
+  nomorSertifikat: string;
+}
+
+export interface KlaimParams {
+  minKolektibilitasKlaim?: number;
+  minHariTunggakanKlaim?: number;
+  daluwarsaKlaimHari?: number;
+  formatNomorSkKlaim?: string;
+}
+
+/** GET /api/sertifikat, /api/sertifikat/{id}, /api/sertifikat/detail?nomor= (SertifikatView). */
 export interface Sertifikat {
+  id: number;
   nomor: string;
-  permohonanId: number;
+  permohonanId: number | null;
+  nomorPermohonan?: string | null;
+  pksId?: number | null;
+  pksVersi?: number | null;
+  nomorPks?: string | null;
+  namaMitra?: string | null;
+  kodeCabang?: string | null;
+  asalData?: string | null;
   nik: string;
+  /** Nama terjamin. */
   nama: string;
+  cif?: string | null;
+  plafond?: number | null;
+  coverage?: number | null;
   nilaiPenjaminan: number;
+  tenorBulan?: number | null;
   tanggalMulai: string;
   tanggalAkhir: string;
-  status: string;
+  ijk?: number | null;
   statusIjk: string;
+  status: string;
+  klaimParams?: KlaimParams | null;
+  diterbitkanPada?: string | null;
 }
 
 export interface OutboxEvent {

@@ -7,6 +7,7 @@ import type {
   TipeKonfigurasi,
 } from '../api/types';
 import { addAudit, addOutbox, db, hitungIjk, PARAM_KEYS, paramsAktif, type MockPks } from './data';
+import { pdfSederhana } from './pdf';
 
 const O = '/api/originasi';
 const S = '/api/sertifikat';
@@ -388,8 +389,9 @@ function fahTopic() {
 
 function buatTagihan(pm: Permohonan) {
   db.tagihan.unshift({
-    id: ++db.seq.tagihan, permohonanId: pm.id, nomorPermohonan: pm.nomor, namaTerjamin: pm.namaTerjamin ?? '',
-    totalTagihan: pm.serviceCharge, status: 'BELUM_BAYAR',
+    id: ++db.seq.tagihan, permohonanId: pm.id, nomorPermohonan: pm.nomor, nik: pm.nik, namaTerjamin: pm.namaTerjamin ?? '',
+    jumlahIjk: pm.ijk, biayaMeterai: pm.biayaMeterai ?? 0, biayaAdministrasi: pm.biayaAdministrasi ?? 0,
+    totalTagihan: pm.serviceCharge, status: 'BELUM_BAYAR', referensiBayar: null, dibayarPada: null, dibuatPada: nowIso(),
   });
   addOutbox(db.outboxSertifikat, 'JurnalFah', fahTopic(), 'sertifikat-ijk-service', {
     jenisTransaksi: 'PIUTANG_IJK', referensi: pm.nomor, jumlah: pm.ijk,
@@ -418,21 +420,55 @@ const tagihan: HttpHandler[] = [
     if (t.status === 'LUNAS') return problem(409, 'Sudah lunas', 'Tagihan sudah dibayar');
     await delay(500);
     t.status = 'LUNAS';
+    t.referensiBayar = `IFGPAY-${Date.now()}`;
+    t.dibayarPada = nowIso();
     const pm = db.permohonan.find((x) => x.id === t.permohonanId);
-    const nomor = `SK/JKT/202612/${String(++db.seq.sertifikat).padStart(6, '0')}`;
+    const params2 = paramsAktif(pm?.pksId ?? 1);
+    const nomor = `SK/${pm?.kodeCabang ?? 'JKT'}/202612/${String(++db.seq.sertifikat).padStart(6, '0')}`;
+    const mulai = pm?.tanggalAkad ?? hariIni();
+    const akhir = new Date(mulai);
+    akhir.setMonth(akhir.getMonth() + (pm?.tenorBulan ?? 12));
+    const pks = db.pks.find((x) => x.id === pm?.pksId);
     db.sertifikat.unshift({
-      nomor, permohonanId: t.permohonanId, nik: pm?.nik ?? '', nama: t.namaTerjamin, nilaiPenjaminan: pm?.nilaiPenjaminan ?? 0,
-      tanggalMulai: '2026-12-08', tanggalAkhir: '2028-12-08', status: 'AKTIF', statusIjk: 'LUNAS',
+      id: ++db.seq.sertifikatId, nomor, permohonanId: t.permohonanId, nomorPermohonan: t.nomorPermohonan, pksId: pm?.pksId,
+      pksVersi: pm?.pksVersi, nomorPks: pks?.nomorPks, namaMitra: pks?.namaMitra, kodeCabang: pm?.kodeCabang, asalData: pm?.asalData,
+      nik: pm?.nik ?? '', nama: t.namaTerjamin, cif: pm?.cif, plafond: pm?.plafond, coverage: params2?.coverage,
+      nilaiPenjaminan: pm?.nilaiPenjaminan ?? 0, tenorBulan: pm?.tenorBulan, tanggalMulai: mulai,
+      tanggalAkhir: akhir.toLocaleDateString('sv-SE'), ijk: pm?.ijk, status: 'AKTIF', statusIjk: 'LUNAS',
+      klaimParams: params2 && {
+        minKolektibilitasKlaim: params2.minKolektibilitasKlaim, minHariTunggakanKlaim: params2.minHariTunggakanKlaim,
+        daluwarsaKlaimHari: params2.daluwarsaKlaimHari, formatNomorSkKlaim: params2.formatNomorSkKlaim,
+      },
+      diterbitkanPada: nowIso(),
     });
     addOutbox(db.outboxSertifikat, 'JurnalFah', fahTopic(), 'sertifikat-ijk-service', {
-      jenisTransaksi: 'PENERIMAAN_IJK', referensi: nomor, jumlah: t.totalTagihan,
+      jenisTransaksi: 'PENERIMAAN_IJK', referensi: nomor, jumlah: t.jumlahIjk,
     });
     addOutbox(db.outboxSertifikat, 'SertifikatTerbit', 'sertifikat.terbit', 'sertifikat-ijk-service', { nomorSertifikat: nomor });
-    return HttpResponse.json({ tagihanId: t.id, status: t.status, nomorSertifikat: nomor });
+    return HttpResponse.json({ tagihanId: t.id, status: t.status, referensiBayar: t.referensiBayar, nomorSertifikat: nomor });
   }),
-  http.get(`${S}/sertifikat`, () => HttpResponse.json(db.sertifikat)),
-  http.get(`${S}/sertifikat/:nomor`, ({ params }) => {
-    const s = db.sertifikat.find((x) => x.nomor === decodeURIComponent(String(params.nomor)));
+  http.get(`${S}/sertifikat`, ({ request }) => {
+    const nik = new URL(request.url).searchParams.get('nik');
+    return HttpResponse.json(db.sertifikat.filter((x) => !nik || x.nik === nik));
+  }),
+  // Nomor berisi "/" → hanya lewat ?nomor= (docs/02 §2). Rute statis didaftarkan sebelum /:id.
+  http.get(`${S}/sertifikat/detail`, ({ request }) => {
+    const s = db.sertifikat.find((x) => x.nomor === new URL(request.url).searchParams.get('nomor'));
+    return s ? HttpResponse.json(s) : problem(404, 'Tidak ditemukan', 'Sertifikat tidak ditemukan');
+  }),
+  http.get(`${S}/sertifikat/:id/pdf`, ({ params }) => {
+    const s = db.sertifikat.find((x) => x.id === Number(params.id));
+    if (!s) return problem(404, 'Tidak ditemukan', 'Sertifikat tidak ditemukan');
+    return new HttpResponse(
+      pdfSederhana('SERTIFIKAT KAFALAH', [
+        `Nomor: ${s.nomor}`, `Terjamin: ${s.nama} (NIK ${s.nik})`, `Nilai penjaminan: Rp ${s.nilaiPenjaminan.toLocaleString('id-ID')}`,
+        `Masa: ${s.tanggalMulai} s.d. ${s.tanggalAkhir}`, `Penerima jaminan: ${s.namaMitra ?? '-'}`,
+      ]),
+      { headers: { 'Content-Type': 'application/pdf' } },
+    );
+  }),
+  http.get(`${S}/sertifikat/:id`, ({ params }) => {
+    const s = db.sertifikat.find((x) => x.id === Number(params.id));
     return s ? HttpResponse.json(s) : problem(404, 'Tidak ditemukan', 'Sertifikat tidak ditemukan');
   }),
 ];

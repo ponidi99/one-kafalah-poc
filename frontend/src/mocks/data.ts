@@ -128,8 +128,12 @@ export const db = {
 
   sertifikat: [
     {
-      nomor: 'SK/JKT/202411/000101', permohonanId: 0, nik: '3273011505850001', nama: 'Ahmad Fauzi',
-      nilaiPenjaminan: 225000000, tanggalMulai: '2024-11-15', tanggalAkhir: '2026-11-15', status: 'AKTIF', statusIjk: 'LUNAS',
+      id: 1, nomor: 'SK/JKT/202411/000101', permohonanId: null, nomorPermohonan: null, pksId: 1, pksVersi: 1,
+      nomorPks: 'PKS-001', namaMitra: 'Bank Syariah Nusantara (dummy)', kodeCabang: 'JKT', asalData: 'EX_JPAS',
+      nik: '3273011505850001', nama: 'Ahmad Fauzi', cif: null, plafond: 300000000, coverage: 0.75, nilaiPenjaminan: 225000000,
+      tenorBulan: 36, tanggalMulai: '2024-11-15', tanggalAkhir: '2027-11-15', ijk: null, status: 'AKTIF', statusIjk: 'LUNAS',
+      klaimParams: { minKolektibilitasKlaim: 3, minHariTunggakanKlaim: 90, daluwarsaKlaimHari: 180, formatNomorSkKlaim: 'SKK/{CABANG}/{YYYY}/{SEQ5}' },
+      diterbitkanPada: '2024-11-15T10:00:00+07:00',
     },
   ] as Sertifikat[],
 
@@ -150,7 +154,7 @@ export const db = {
     ],
   } as Record<string, { nik: string; nama: string; produk: string; nomorSertifikat: string; outstanding: number; kolektibilitas: number; asalData: string }[]>,
 
-  seq: { permohonan: 0, tagihan: 0, audit: 1, log: 0, klaim: 0, sertifikat: 0, draft: 100, persetujuan: 0, task: 0 },
+  seq: { permohonan: 0, tagihan: 0, audit: 1, log: 0, klaim: 0, sertifikat: 0, sertifikatId: 1, draft: 100, persetujuan: 0, task: 0 },
 };
 
 /** Params versi aktif PKS (mock). */
