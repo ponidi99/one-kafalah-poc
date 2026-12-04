@@ -3,7 +3,7 @@
 // bisa didemokan sebelum backend siap.
 import { delay, http, HttpResponse, type HttpHandler } from 'msw';
 import type {
-  DraftView, HasilRule, KeputusanTugas, Koneksi, LevelKewenangan, MatriksBaris, Permohonan, PermohonanRequest, PksParams,
+  DraftKoneksiRequest, DraftView, HasilRule, KeputusanTugas, Koneksi, LevelKewenangan, MatriksBaris, Permohonan, PermohonanRequest, PksParams,
   TipeKonfigurasi,
 } from '../api/types';
 import { addAudit, addOutbox, db, hitungIjk, PARAM_KEYS, paramsAktif, type MockPks } from './data';
@@ -28,6 +28,19 @@ async function bodyOf<T>(request: Request): Promise<T | null> {
   } catch {
     return null;
   }
+}
+
+/** Paging seperti originasi A6: array + header X-Total-Count. */
+function halaman<T>(rows: T[], page: number, size: number) {
+  return HttpResponse.json(rows.slice(page * size, page * size + size), { headers: { 'X-Total-Count': String(rows.length) } });
+}
+
+function catatLog(kode: string, endpoint: string, metode: string, sukses: boolean, latencyMs: number, httpStatus: number | null,
+  requestBody: unknown, responseBody: unknown, request: Request) {
+  db.integrationLog.unshift({
+    id: ++db.seq.log, kodeKoneksi: kode, endpoint, metode, requestBody, responseBody, httpStatus, sukses, latencyMs,
+    correlationId: request.headers.get('X-Correlation-Id'), waktu: nowIso(),
+  });
 }
 
 // ---------------------------------------------------------------- konfigurasi (PKS, matriks, draft generik)
@@ -80,7 +93,7 @@ function terapkanDraft(d: DraftView, user: string) {
   } else {
     const k = db.koneksi.find((x) => x.kode === d.referensi)!;
     const { catatan: _c, ...isi } = d.payload;
-    Object.assign(k, isi, { versi: k.versi + 1, status: 'AKTIF', draftId: undefined, testTerakhir: d.hasilUji });
+    Object.assign(k, isi, { versi: k.versi + 1, status: 'AKTIF', diubahOleh: user, diubahPada: nowIso() });
   }
 }
 
@@ -113,7 +126,7 @@ const konfigurasi: HttpHandler[] = [
     if (asing.length) return problem(400, 'Bad Request', `Kunci params tidak dikenal: ${asing.join(', ')}.`);
     const aktif = p.versi.find((v) => v.status === 'AKTIF')!;
     const d = buatDraft(request, 'PKS', String(p.id), { params: { ...aktif.params, ...b.params }, berlakuMulai: b.berlakuMulai, catatan: b.catatan ?? null },
-      { versi: aktif.versi, params: aktif.params, berlakuMulai: aktif.berlakuMulai });
+      { pksVersiId: aktif.id, versi: aktif.versi, berlakuMulai: aktif.berlakuMulai, params: aktif.params });
     return HttpResponse.json(d, { status: 201 });
   }),
 
@@ -136,7 +149,7 @@ const konfigurasi: HttpHandler[] = [
     const baris = [...gabung.values()].sort((x, y) => x.level - y.level);
     const versi = aktif[0]?.versi ?? 0;
     const strip = aktif.map(({ level, jabatan, nilaiMin }) => ({ level, jabatan, nilaiMin }));
-    const d = buatDraft(request, 'MATRIKS', b.proses, { proses: b.proses, versi: versi + 1, baris, catatan: b.catatan ?? null },
+    const d = buatDraft(request, 'MATRIKS', b.proses, { proses: b.proses, baris, catatan: b.catatan ?? null },
       { proses: b.proses, versi, baris: strip });
     return HttpResponse.json(d, { status: 201 });
   }),
@@ -172,6 +185,8 @@ const konfigurasi: HttpHandler[] = [
       if (aksi === 'approve') {
         if (d.tipe === 'KONEKSI' && !d.hasilUji?.sukses)
           return problem(409, 'Conflict', 'Draft koneksi hanya bisa disetujui bila uji koneksi terakhir SUKSES.');
+        if (d.tipe === 'KONEKSI' && Date.now() - Date.parse(d.hasilUji!.diujiPada) > 10 * 60_000)
+          return problem(409, 'Conflict', 'Hasil uji koneksi lebih dari 10 menit; ulangi uji koneksi.');
         terapkanDraft(d, user);
         d.status = 'DISETUJUI';
       } else {
@@ -189,31 +204,57 @@ const konfigurasi: HttpHandler[] = [
 
 // ---------------------------------------------------------------- Connection Registry
 
+const DRAFT_TERBUKA = ['DRAFT', 'MENUNGGU_PERSETUJUAN'];
+
+/** Bentuk KoneksiView: koneksi aktif + draft terbuka (terbaru dulu). */
+function koneksiView(k: Koneksi): Koneksi {
+  const draft = db.drafts.filter((d) => d.tipe === 'KONEKSI' && d.referensi === k.kode && DRAFT_TERBUKA.includes(d.status));
+  const t = draft[0];
+  return { ...k, draftId: t?.id ?? null, draftStatus: t?.status ?? null, testTerakhir: t?.hasilUji ?? null, draft };
+}
+
 const koneksi: HttpHandler[] = [
-  http.get(`${O}/koneksi`, () => HttpResponse.json(db.koneksi)),
+  http.get(`${O}/koneksi`, () => HttpResponse.json(db.koneksi.map(koneksiView))),
   http.get(`${O}/koneksi/:kode/aktif`, ({ params }) => {
     const k = db.koneksi.find((x) => x.kode === params.kode);
-    return k ? HttpResponse.json({ ...k, secretRef: undefined }) : tidakAda('Koneksi');
+    if (!k) return tidakAda('Koneksi');
+    const { kode, nama, tipe, url, timeoutMs, retry, versi } = k;
+    return HttpResponse.json({ kode, nama, tipe, url, timeoutMs, retry, versi });
   }),
   http.post(`${O}/koneksi/:kode/draft`, async ({ params, request }) => {
     if (!rolesOf(request).includes(MAKER)) return butuhRole(MAKER);
     const k = db.koneksi.find((x) => x.kode === params.kode);
     if (!k) return tidakAda('Koneksi');
-    const b = (await bodyOf<Partial<Koneksi> & { catatan?: string }>(request)) ?? {};
-    const sebelum = { url: k.url, username: k.username, secretRef: k.secretRef, timeoutMs: k.timeoutMs, retry: k.retry };
-    const d = buatDraft(request, 'KONEKSI', k.kode, { ...sebelum, ...b }, sebelum);
-    k.draftId = d.id;
+    const b = (await bodyOf<DraftKoneksiRequest>(request)) ?? {};
+    if (k.tipe === 'REST' && b.url && !/^https?:\/\//.test(b.url)) return problem(400, 'Bad Request', 'URL REST harus http/https.');
+    if (k.tipe === 'DATABASE' && b.url && !/^jdbc:postgresql:\/\/[^/]+:\d+\/\w+$/.test(b.url))
+      return problem(400, 'Bad Request', 'URL DATABASE harus jdbc:postgresql://host:port/db.');
+    if (b.timeoutMs != null && (b.timeoutMs < 100 || b.timeoutMs > 60000)) return problem(400, 'Bad Request', 'timeoutMs 100–60000.');
+    if (b.retry != null && (b.retry < 0 || b.retry > 5)) return problem(400, 'Bad Request', 'retry 0–5.');
+    const snap = { kode: k.kode, nama: k.nama, tipe: k.tipe, url: k.url, username: k.username ?? null, secretRef: k.secretRef ?? null, timeoutMs: k.timeoutMs, retry: k.retry };
+    const pilih = <T,>(v: T | undefined | null | '', lama: T) => (v === undefined || v === null || v === '' ? lama : v);
+    const baru = {
+      ...snap, url: pilih(b.url, snap.url), username: pilih(b.username, snap.username), secretRef: pilih(b.secretRef, snap.secretRef),
+      timeoutMs: pilih(b.timeoutMs, snap.timeoutMs), retry: pilih(b.retry, snap.retry), catatan: b.catatan ?? null,
+    };
+    const d = buatDraft(request, 'KONEKSI', k.kode, baru, { ...snap, versi: k.versi });
     return HttpResponse.json(d, { status: 201 });
   }),
-  http.post(`${O}/koneksi/draft/:id/test`, async ({ params }) => {
+  http.post(`${O}/koneksi/draft/:id/test`, async ({ params, request }) => {
+    const r = rolesOf(request);
+    if (!r.includes(MAKER) && !r.includes(APPROVER)) return butuhRole(`${MAKER} atau ${APPROVER}`);
     const d = db.drafts.find((x) => x.id === Number(params.id) && x.tipe === 'KONEKSI');
     if (!d) return tidakAda('Draft');
+    if (!DRAFT_TERBUKA.includes(d.status)) return problem(409, 'Conflict', `Draft berstatus ${d.status}, sudah diputus.`);
     const url = String(d.payload.url ?? '');
     const valid = /wiremock-ifgid:8080\/(a|b)$|postgres:5432\/ods_(jpas|jamsyar)$|^fah\.jurnal\.v[12]$/.test(url);
-    await delay(300);
+    await delay(valid ? 300 : 1200);
     d.hasilUji = {
-      sukses: valid, latencyMs: valid ? 42 : 3000, pesan: valid ? 'OK' : 'Gagal terhubung: timeout 3000 ms', diujiPada: nowIso(),
+      sukses: valid, latencyMs: valid ? 42 : 3000,
+      pesan: valid ? 'OK' : `Gagal terhubung ke ${url}: timeout 3000 ms`, diujiPada: nowIso(),
     };
+    catatLog(d.referensi, url, d.payload.tipe === 'DATABASE' ? 'JDBC' : d.payload.tipe === 'KAFKA_TOPIC' ? 'DESCRIBE' : 'GET', valid, d.hasilUji.latencyMs, valid ? 200 : null, null, d.hasilUji, request);
+    addAudit('KONEKSI', d.referensi, 'TEST_KONEKSI', userOf(request), null, { draftId: d.id, url, sukses: valid });
     return HttpResponse.json(d.hasilUji);
   }),
 ];
@@ -284,9 +325,7 @@ async function submitPermohonan(request: Request, kanal: 'WEB' | 'H2H') {
     riwayatPersetujuan: [], levelDibutuhkan: levels,
   };
   db.permohonan.unshift(pm);
-  db.integrationLog.unshift({
-    id: ++db.seq.log, kode: 'IFG_ID', endpoint: `${ifg.url}/ifgid/v1/cif`, status: 'SUKSES', httpStatus: 200, latencyMs: 35, waktu: nowIso(),
-  });
+  catatLog('IFG_ID', `${ifg.url}/ifgid/v1/cif`, 'POST', true, 35, 200, { nik: b.nik, nama: b.namaTerjamin }, { cif: pm.cif, sumber: pm.cifSumber }, request);
   addAudit('PERMOHONAN', id, 'SUBMIT', pm.dibuatOleh!, null, { status: pm.status, jenis: pm.jenis });
   if (levels?.length) buatTugas(pm, levels[0]);
   if (pm.status === 'DISETUJUI') buatTagihan(pm);
@@ -373,13 +412,18 @@ const monitor: HttpHandler[] = [
   }),
   http.get(`${O}/audit`, ({ request }) => {
     const q = new URL(request.url).searchParams;
-    return HttpResponse.json(
-      db.audit.filter((a) => (!q.get('entitas') || a.entitas === q.get('entitas')) && (!q.get('entitasId') || a.entitasId === q.get('entitasId'))),
+    const sama = (a: string, b: string | null) => !b || a.toLowerCase() === b.toLowerCase();
+    const rows = db.audit.filter(
+      (a) => sama(a.entitas, q.get('entitas')) && sama(a.entitasId, q.get('entitasId')) && sama(a.aksi, q.get('aksi')) && sama(a.user, q.get('user')),
     );
+    return halaman(rows, Number(q.get('page') ?? 0), Number(q.get('size') ?? 50));
   }),
   http.get(`${O}/integration-log`, ({ request }) => {
-    const kode = new URL(request.url).searchParams.get('kode');
-    return HttpResponse.json(db.integrationLog.filter((l) => !kode || l.kode === kode));
+    const q = new URL(request.url).searchParams;
+    const rows = db.integrationLog.filter(
+      (l) => (!q.get('kode') || l.kodeKoneksi === q.get('kode')) && (!q.get('sukses') || String(l.sukses) === q.get('sukses')),
+    );
+    return halaman(rows, Number(q.get('page') ?? 0), Number(q.get('limit') ?? 50));
   }),
 ];
 

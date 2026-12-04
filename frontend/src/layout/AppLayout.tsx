@@ -1,10 +1,11 @@
 import {
-  ApiOutlined, AuditOutlined, CheckOutlined, CreditCardOutlined, FileDoneOutlined, DashboardOutlined, DownOutlined, FileAddOutlined, FileProtectOutlined,
+  ApiOutlined, AuditOutlined, CheckOutlined, CheckSquareOutlined, DatabaseOutlined, CreditCardOutlined, FileDoneOutlined, DashboardOutlined, DownOutlined, FileAddOutlined, FileProtectOutlined,
   FileSearchOutlined, InboxOutlined, LoginOutlined, NodeIndexOutlined, SafetyCertificateOutlined, SwapOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
 import { Dropdown, Layout, Menu, Tag, Tooltip, type MenuProps } from 'antd';
 import { ROLE_APPROVER_PENJAMINAN, useTugas } from '../api/penjaminan';
+import { ROLE_APPROVER_KONFIG, ROLE_MAKER_KONFIG, useDrafts } from '../api/konfigurasi';
 import { useTagihanBelumBayar } from '../api/sertifikat';
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
@@ -43,6 +44,8 @@ const MENU_INTERNAL: Item[] = [
       { key: '/konfigurasi/pks', icon: <FileSearchOutlined />, label: 'PKS' },
       { key: '/konfigurasi/matriks', icon: <NodeIndexOutlined />, label: 'Matriks Kewenangan' },
       { key: '/konfigurasi/koneksi', icon: <ApiOutlined />, label: 'Connection Registry' },
+      { key: '/konfigurasi/persetujuan', icon: <CheckSquareOutlined />, label: 'Persetujuan Konfigurasi' },
+      { key: '/konfigurasi/ods', icon: <DatabaseOutlined />, label: 'Cek Data ODS' },
     ],
   },
   {
@@ -88,9 +91,11 @@ export default function AppLayout() {
   const roleApprover = session?.roles.find((r) => ROLE_APPROVER_PENJAMINAN.includes(r));
   const jumlahInbox = useTugas(roleApprover).data?.length;
   const jumlahTagihan = useTagihanBelumBayar(!mitra);
+  const peranKonfig = hasRole(ROLE_APPROVER_KONFIG) || hasRole(ROLE_MAKER_KONFIG);
+  const jumlahKonfig = useDrafts({ status: 'MENUNGGU_PERSETUJUAN' }, peranKonfig).data?.length;
   const items = useMemo<Item[]>(
-    () => (mitra ? MENU_MITRA : denganBadge(MENU_INTERNAL, { '/persetujuan': jumlahInbox, '/tagihan-ijk': jumlahTagihan })),
-    [mitra, jumlahInbox, jumlahTagihan],
+    () => (mitra ? MENU_MITRA : denganBadge(MENU_INTERNAL, { '/persetujuan': jumlahInbox, '/tagihan-ijk': jumlahTagihan, '/konfigurasi/persetujuan': jumlahKonfig })),
+    [mitra, jumlahInbox, jumlahTagihan, jumlahKonfig],
   );
   const [gantiTerbuka, setGantiTerbuka] = useState(false);
   const tugas = useJumlahTugas(gantiTerbuka);

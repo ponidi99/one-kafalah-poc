@@ -520,3 +520,15 @@ body {
   border-radius: 10px;
   background: #f6f7f9;
 }
+
+/* Diff konfigurasi: baris berubah disorot tint merah (docs/07 §4). */
+.okp-diff-berubah > td {
+  background: #fde7ea !important;
+}
+.okp-hasil-uji {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

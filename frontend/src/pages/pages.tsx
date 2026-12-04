@@ -1,12 +1,10 @@
 // Halaman kerangka C1: setiap menu sudah memanggil API lewat TanStack Query (MSW atau backend asli).
-import { Button, Card, Col, Result, Row, Statistic, Tag, Typography } from 'antd';
+import { Button, Card, Col, Result, Row, Statistic, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { klaim, originasi, sertifikat } from '../api/client';
-import type {
-  AuditTrail, IntegrationLog, Klaim, Koneksi, MatriksBaris, OutboxEvent, Permohonan, PksRingkas, TagihanIjk,
-} from '../api/types';
-import { formatRupiah, formatTanggal, formatWaktu, NadaTag, StatusTag } from '../utils/format';
+import type { AuditTrail, IntegrationLog, Klaim, OutboxEvent, Permohonan, TagihanIjk } from '../api/types';
+import { formatRupiah, formatWaktu, NadaTag, StatusTag } from '../utils/format';
 import Halaman from '../layout/Halaman';
 import DataTablePage from './DataTablePage';
 
@@ -42,75 +40,6 @@ export function KlaimPage() {
         { title: 'Sertifikat', dataIndex: 'nomorSertifikat' },
         { title: 'Nilai Disetujui', dataIndex: 'nilaiDisetujui', align: 'right', render: formatRupiah },
         { title: 'Nomor SK', dataIndex: 'nomorSk', render: (v) => v ?? '-' },
-        { title: 'Status', dataIndex: 'status', render: (s) => <StatusTag status={s} /> },
-      ]}
-    />
-  );
-}
-
-export function PksPage() {
-  return (
-    <DataTablePage<PksRingkas>
-      judul="Konfigurasi PKS"
-      grup="Konfigurasi"
-      keterangan="Parameter PKS berversi; perubahan melalui draft → persetujuan (maker-checker)."
-      queryKey={['pks']}
-      queryFn={() => originasi.get('/pks')}
-      rowKey="id"
-      columns={[
-        { title: 'Nomor PKS', dataIndex: 'nomorPks' },
-        { title: 'Mitra', dataIndex: 'namaMitra' },
-        { title: 'Produk', render: (_, r) => `${r.kodeProduk} – ${r.namaProduk}` },
-        { title: 'Masa Berlaku', render: (_, r) => `${formatTanggal(r.tanggalAwal)} s.d. ${formatTanggal(r.tanggalAkhir)}` },
-        { title: 'Versi Aktif', dataIndex: 'versiAktif', render: (v) => (v ? <NadaTag nada="sukses">v{v}</NadaTag> : '-') },
-        { title: 'Berlaku Mulai', dataIndex: 'berlakuMulai', render: formatTanggal },
-      ]}
-    />
-  );
-}
-
-export function MatriksPage() {
-  const fetchAll = async () => {
-    const [a, b] = await Promise.all([
-      originasi.get<MatriksBaris[]>('/matriks', { proses: 'PENJAMINAN' }),
-      originasi.get<MatriksBaris[]>('/matriks', { proses: 'KLAIM' }),
-    ]);
-    return [...a, ...b];
-  };
-  return (
-    <DataTablePage<MatriksBaris>
-      judul="Matriks Kewenangan"
-      grup="Konfigurasi"
-      keterangan="Level dibutuhkan = semua baris dengan nilai minimum < nilai penjaminan / klaim."
-      queryKey={['matriks']}
-      queryFn={fetchAll}
-      rowKey={(r) => `${r.proses}-${r.level}`}
-      columns={[
-        { title: 'Proses', dataIndex: 'proses' },
-        { title: 'Versi', dataIndex: 'versi' },
-        { title: 'Level', dataIndex: 'level' },
-        { title: 'Jabatan', dataIndex: 'jabatan' },
-        { title: 'Nilai Minimum (>)', dataIndex: 'nilaiMin', align: 'right', render: formatRupiah },
-      ]}
-    />
-  );
-}
-
-export function KoneksiPage() {
-  return (
-    <DataTablePage<Koneksi>
-      judul="Connection Registry"
-      grup="Konfigurasi"
-      keterangan="Endpoint integrasi dan koneksi basis data yang dipakai saat runtime – berubah tanpa restart."
-      queryKey={['koneksi']}
-      queryFn={() => originasi.get('/koneksi')}
-      rowKey="kode"
-      columns={[
-        { title: 'Kode', dataIndex: 'kode' },
-        { title: 'Nama', dataIndex: 'nama' },
-        { title: 'Tipe', dataIndex: 'tipe', render: (v) => <Tag>{v}</Tag> },
-        { title: 'URL / Target', dataIndex: 'url', render: (v) => <Typography.Text code>{v}</Typography.Text> },
-        { title: 'Versi', dataIndex: 'versi' },
         { title: 'Status', dataIndex: 'status', render: (s) => <StatusTag status={s} /> },
       ]}
     />

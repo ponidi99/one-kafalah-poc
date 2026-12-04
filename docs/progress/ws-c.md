@@ -48,3 +48,34 @@ Cek: `tsc -b` OK, `npm run build` OK. Deploy: tertunda (belum login).
 - Cek: `tsc -b` + `npm run build` OK. Alur UC1 di dev server dengan mock (Playwright headless, 1366 px): isi Kasus A →
   Ajukan → detail (CAC, tagihan belum bayar) → Tagihan IJK → Konfirmasi Bayar → banner → detail sertifikat; PDF dari
   iframe diekstrak dan valid (1 halaman). Deploy ke `onekafalah-dev`: tertunda (belum login).
+
+## Langkah 3 – C4 Konfigurasi – 4 Des 2026
+- Endpoint dipakai (originasi, dari controller di `ws-a/originasi` A2/A5/A6, sudah di-deploy menurut ws-a.md):
+  `GET /api/pks`, `GET /api/pks/{id}` (`PksDetail`: pks, riwayatVersi, draft), `POST /api/pks/{id}/draft`,
+  `GET /api/matriks?proses=`, `POST /api/matriks/draft`, `GET /api/koneksi` (`KoneksiView` + `draft[]`),
+  `POST /api/koneksi/{kode}/draft`, `POST /api/koneksi/draft/{id}/test`, `GET /api/konfigurasi/draft?status=&tipe=`,
+  `POST /api/konfigurasi/draft/{id}/submit|approve|reject`, `GET /api/ods/nasabah?nik=`.
+- **PKS** (`/konfigurasi/pks`, `/konfigurasi/pks/:id`): daftar dengan versi aktif + jumlah draft; detail = parameter versi
+  aktif per grup, riwayat versi (timeline + diff antar versi), draft terbuka; **Ubah Parameter** (Admin) → drawer berisi
+  semua 17 params docs/01 §5.1 + berlaku mulai + catatan, hanya nilai berubah dikirim (backend menggabung), tombol
+  Simpan Draft / Simpan & Ajukan.
+- **Persetujuan Konfigurasi** (`/konfigurasi/persetujuan`, badge jumlah menunggu): kartu draft dengan banner status,
+  **diff sebelum/sesudah berdampingan** (baris berubah disorot, default hanya yang berubah untuk PKS), Setujui/Tolak
+  (alasan wajib) dengan konfirmasi; tab Semua draft (filter status, baris bisa dibuka untuk diff).
+- Maker-checker di UI: Setujui/Tolak nonaktif untuk pembuat draft dan non-approver, dengan tooltip alasan.
+- **Matriks** (`/konfigurasi/matriks`): tab Penjaminan/Klaim, mode Ubah Ambang per level → Ajukan (draft + submit),
+  kartu "Cek level untuk suatu nilai" (Kasus D 300 jt: 2 level → 3 level setelah ambang Kawil 150 jt).
+- **Connection Registry** (`/konfigurasi/koneksi`): satu kartu per koneksi (URL aktif, versi, timeout/retry, diubah oleh)
+  + draft terbaru (draft lain dilipat); **Uji Koneksi** dengan hasil inline (✓ Sukses · 42 ms / ✗ pesan); Setujui
+  terkunci sampai uji sukses ≤ 10 menit (tooltip; jam diperbarui tiap 15 s). Form Ubah: URL (+ username/secret untuk
+  DATABASE), timeout, retry, catatan. Backend mengizinkan beberapa draft terbuka → URL salah cukup dibuat draft baru.
+- **Cek Data ODS** (`/konfigurasi/ods`): label sumber aktif (dari respons `sumber`) + info ODS_SOURCE di registry, cari NIK
+  (default NIK demo), tombol Cek Data mengambil ulang walau NIK sama.
+- Mock MSW `originasi:konfigurasi`/`koneksi`/`monitor` disamakan: `KoneksiView` (draft, draftId, testTerakhir), payload
+  koneksi = snapshot lengkap, aturan uji ≤ 10 menit (409), validasi URL/timeout/retry, test menulis integration log +
+  audit; audit/integration-log memakai field dan paging A6 (`X-Total-Count`).
+- Perbaikan saat uji: isian drawer PKS kosong (wrapper `Isian` tidak meneruskan props Form.Item) – diperbaiki.
+- Cek: `tsc -b` + `npm run build` OK. Playwright (mock, 1366 px): admin ubah PKS-001 (CAC 1,5 M, tarif 1,25%) →
+  tombol Setujui nonaktif untuk maker → approver lihat diff 3 nilai → setujui → v2 aktif; matriks Kawil 150 jt →
+  approve → Kasus D 3 level; IFG_ID URL salah → uji gagal → Setujui terkunci → draft `/b` → uji sukses → approve; ODS
+  menampilkan `ods_jpas`. Tanpa error konsol. Deploy: tertunda (belum login).

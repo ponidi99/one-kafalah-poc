@@ -116,11 +116,13 @@ export interface TestKoneksi {
   diujiPada: string;
 }
 
+export type TipeKoneksi = 'REST' | 'DATABASE' | 'KAFKA_TOPIC';
+
+/** GET /api/koneksi (KoneksiService.KoneksiView): koneksi aktif + draft terbuka. */
 export interface Koneksi {
-  id: number;
   kode: string;
   nama: string;
-  tipe: 'REST' | 'DATABASE' | 'KAFKA_TOPIC';
+  tipe: TipeKoneksi;
   url: string;
   username?: string | null;
   secretRef?: string | null;
@@ -128,8 +130,23 @@ export interface Koneksi {
   retry: number;
   status: string;
   versi: number;
-  draftId?: number;
+  diubahOleh?: string | null;
+  diubahPada?: string | null;
+  /** Draft terbuka terbaru (DRAFT / MENUNGGU_PERSETUJUAN) atau null. */
+  draftId?: number | null;
+  draftStatus?: StatusDraft | null;
   testTerakhir?: TestKoneksi | null;
+  draft?: DraftView[];
+}
+
+/** POST /api/koneksi/{kode}/draft – field kosong diambil dari koneksi aktif. */
+export interface DraftKoneksiRequest {
+  url?: string;
+  username?: string;
+  secretRef?: string;
+  timeoutMs?: number;
+  retry?: number;
+  catatan?: string;
 }
 
 export type AsalData = 'BARU' | 'EX_JPAS' | 'EX_JSR';
@@ -222,26 +239,32 @@ export interface OdsNasabah {
   }[];
 }
 
+/** GET /api/audit (AuditQueryService.AuditView); total di header X-Total-Count. */
 export interface AuditTrail {
   id: number;
   entitas: string;
   entitasId: string;
   aksi: string;
   user: string;
-  waktu: string;
   sebelum?: unknown;
   sesudah?: unknown;
+  correlationId?: string | null;
+  waktu: string;
 }
 
+/** GET /api/integration-log (IntegrationLogService.LogView); total di header X-Total-Count. */
 export interface IntegrationLog {
   id: number;
-  kode: string;
+  kodeKoneksi: string;
   endpoint: string;
-  status: string;
-  httpStatus?: number;
+  metode: string;
+  requestBody?: unknown;
+  responseBody?: unknown;
+  httpStatus?: number | null;
+  sukses: boolean;
   latencyMs: number;
+  correlationId?: string | null;
   waktu: string;
-  correlationId?: string;
 }
 
 export interface IjkHitungResponse {

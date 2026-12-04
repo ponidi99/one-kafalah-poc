@@ -98,17 +98,17 @@ export const db = {
 
   koneksi: [
     {
-      id: 1, kode: 'IFG_ID', nama: 'IFG ID (resolve CIF)', tipe: 'REST', url: 'http://wiremock-ifgid:8080/a',
-      username: null, secretRef: null, timeoutMs: 3000, retry: 2, status: 'AKTIF', versi: 1,
+      kode: 'IFG_ID', nama: 'IFG ID (resolve CIF)', tipe: 'REST', url: 'http://wiremock-ifgid:8080/a',
+      username: null, secretRef: null, timeoutMs: 3000, retry: 2, status: 'AKTIF', versi: 1, diubahOleh: 'seed', diubahPada: '2026-12-01T08:00:00+07:00',
     },
     {
-      id: 2, kode: 'ODS_SOURCE', nama: 'ODS data existing', tipe: 'DATABASE',
+      kode: 'ODS_SOURCE', nama: 'ODS data existing', tipe: 'DATABASE',
       url: 'jdbc:postgresql://postgres:5432/ods_jpas', username: 'ods', secretRef: 'ODS_PASSWORD',
-      timeoutMs: 3000, retry: 0, status: 'AKTIF', versi: 1,
+      timeoutMs: 3000, retry: 0, status: 'AKTIF', versi: 1, diubahOleh: 'seed', diubahPada: '2026-12-01T08:00:00+07:00',
     },
     {
-      id: 3, kode: 'FAH_TOPIC', nama: 'Topic jurnal FAH', tipe: 'KAFKA_TOPIC', url: 'fah.jurnal.v1',
-      username: null, secretRef: null, timeoutMs: 3000, retry: 0, status: 'AKTIF', versi: 1,
+      kode: 'FAH_TOPIC', nama: 'Topic jurnal FAH', tipe: 'KAFKA_TOPIC', url: 'fah.jurnal.v1',
+      username: null, secretRef: null, timeoutMs: 3000, retry: 0, status: 'AKTIF', versi: 1, diubahOleh: 'seed', diubahPada: '2026-12-01T08:00:00+07:00',
     },
   ] as Koneksi[],
 

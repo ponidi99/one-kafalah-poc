@@ -3,9 +3,13 @@ import type { ReactNode } from 'react';
 import { RequireAuth, useAuth } from './auth/AuthContext';
 import AppLayout from './layout/AppLayout';
 import LoginPage from './pages/LoginPage';
-import {
-  AuditPage, DashboardPage, EventFahPage, IntegrasiPage, KlaimPage, KoneksiPage, MatriksPage, NotFoundPage, PksPage,
-} from './pages/pages';
+import { AuditPage, DashboardPage, EventFahPage, IntegrasiPage, KlaimPage, NotFoundPage } from './pages/pages';
+import KoneksiPage from './pages/konfigurasi/KoneksiPage';
+import MatriksPage from './pages/konfigurasi/MatriksPage';
+import OdsPage from './pages/konfigurasi/OdsPage';
+import PersetujuanKonfigurasiPage from './pages/konfigurasi/PersetujuanKonfigurasiPage';
+import PksDetailPage from './pages/konfigurasi/PksDetailPage';
+import PksListPage from './pages/konfigurasi/PksListPage';
 import InboxPage from './pages/penjaminan/InboxPage';
 import PermohonanBaruPage from './pages/penjaminan/PermohonanBaruPage';
 import PermohonanDetailPage from './pages/penjaminan/PermohonanDetailPage';
@@ -36,7 +40,10 @@ export default function AppRoutes() {
         <Route path="klaim" element={<Internal><KlaimPage /></Internal>} />
         <Route path="konfigurasi">
           <Route index element={<Navigate to="pks" replace />} />
-          <Route path="pks" element={<Internal><PksPage /></Internal>} />
+          <Route path="pks" element={<Internal><PksListPage /></Internal>} />
+          <Route path="pks/:id" element={<Internal><PksDetailPage /></Internal>} />
+          <Route path="persetujuan" element={<Internal><PersetujuanKonfigurasiPage /></Internal>} />
+          <Route path="ods" element={<Internal><OdsPage /></Internal>} />
           <Route path="matriks" element={<Internal><MatriksPage /></Internal>} />
           <Route path="koneksi" element={<Internal><KoneksiPage /></Internal>} />
         </Route>
