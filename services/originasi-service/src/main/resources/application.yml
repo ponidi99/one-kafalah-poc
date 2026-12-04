@@ -46,6 +46,14 @@ spring:
     problemdetails:
       enabled: true
 
+flowable:                             # CLAUDE.md "Resource budget": process engine saja, tanpa async executor
+  async-executor-activate: false
+  history-level: activity
+  database-schema-update: true        # tabel ACT_* di DB originasi, dikelola Flowable (bukan Flyway)
+  idm:
+    enabled: false                    # candidateGroups = role dari header X-Roles; tidak butuh tabel IDM
+  # BPMN: classpath processes/*.bpmn20.xml (auto-deploy default Flowable)
+
 management:
   endpoints:
     web:
@@ -69,3 +77,5 @@ logging:
 
 onekafalah:
   sertifikat-ijk-url: ${SERTIFIKAT_IJK_URL:http://localhost:8082}
+  koneksi:
+    secret-refs: ODS_PASSWORD         # env var yang boleh dipakai sebagai secretRef koneksi DATABASE

@@ -21,6 +21,9 @@
 		<springdoc.version>3.2.1</springdoc.version>
 		<!-- Apache KIE Drools 10.x (Apache-2.0); 10.2.0 = rilis terbaru di Maven Central (Des 2026). -->
 		<drools.version>10.2.0</drools.version>
+		<!-- Flowable 8.0.0 = satu-satunya rilis 8.x di Maven Central (Feb 2026), dibangun di atas Boot 4.0.2 / Spring 7.0.3.
+		     Belum ada rilis yang menyebut Boot 4.2; kompatibilitas dengan Boot 4.2.0 diverifikasi lewat start di OpenShift. -->
+		<flowable.version>8.0.0</flowable.version>
 	</properties>
 
 	<dependencyManagement>
@@ -78,6 +81,12 @@
 		<dependency>
 			<groupId>org.drools</groupId>
 			<artifactId>drools-mvel</artifactId>
+		</dependency>
+		<!-- Flowable: hanya process engine (persetujuanPenjaminan), tanpa REST/UI. Setelan di application.yml. -->
+		<dependency>
+			<groupId>org.flowable</groupId>
+			<artifactId>flowable-spring-boot-starter-process</artifactId>
+			<version>${flowable.version}</version>
 		</dependency>
 		<!-- Cache Connection Registry (versi dikelola Boot). -->
 		<dependency>

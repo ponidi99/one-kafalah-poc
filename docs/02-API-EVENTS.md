@@ -39,6 +39,21 @@ Pola draft/submit/approve yang sama dipakai untuk matriks dan koneksi (`/api/kon
 | POST | `/api/koneksi/draft/{draftId}/test` | Hasil `{ "sukses": true, "latencyMs": 42, "pesan": "OK" }`, disimpan di draft |
 | POST | `/api/konfigurasi/draft/{draftId}/approve` | Ditolak (409) bila test terakhir tidak sukses |
 
+Detail tambahan Connection Registry (ditambahkan di A5):
+- `GET /api/koneksi`: `[{ kode, nama, tipe, url, username, secretRef, timeoutMs, retry, status: "AKTIF", versi, diubahOleh,
+  diubahPada, draftId, draftStatus, testTerakhir, draft: [Draft respons] }]` – `draft` = draft yang belum diputus
+  (`DRAFT`/`MENUNGGU_PERSETUJUAN`); `draftId`/`draftStatus`/`testTerakhir` = draft terbuka terbaru (atau `null`).
+- `GET /api/koneksi/{kode}/aktif`: `{ kode, nama, tipe, url, timeoutMs, retry, versi }`; kode tak terdaftar → 404.
+- Draft koneksi: semua field body opsional, field kosong diambil dari koneksi aktif; respons 201 = Draft respons (`tipe`
+  `KONEKSI`, `referensi` = kode). Validasi → 400: `REST` URL http/https; `DATABASE` hanya `jdbc:postgresql://host:port/db`,
+  `username` wajib, `secretRef` harus env var yang diizinkan (`onekafalah.koneksi.secret-refs`, default `ODS_PASSWORD`);
+  `KAFKA_TOPIC` nama topic `[A-Za-z0-9._-]`; `timeoutMs` 100–60000; `retry` 0–5.
+- Test koneksi: role `ADMIN_KONFIGURASI` atau `APPROVER_KONFIGURASI` (selain itu 403), draft berstatus `DRAFT` atau
+  `MENUNGGU_PERSETUJUAN` (sudah diputus → 409). Test gagal tetap 200 dengan `sukses: false`. Setiap test menulis
+  `audit_trail` (aksi `TEST_KONEKSI`) dan satu baris `integration_log` (`metode` `GET` / `JDBC` / `DESCRIBE` / `CREATE`).
+- Approve koneksi: versi lama disimpan di `connection_registry_riwayat`, `versi` + 1, cache dikosongkan setelah commit;
+  untuk `ODS_SOURCE` pool ODS dibangun ulang dan pool lama ditutup.
+
 ### Penjaminan
 | POST | `/api/permohonan/preview` | Hitung tanpa simpan (memanggil `sertifikat-ijk /api/ijk/hitung` dengan params PKS aktif). Body = request permohonan (wajib `pksId, plafond, tenorBulan`; `marginPerTahun` wajib bila PKS OUTSTANDING/ANUITAS → selain itu 400). Response = respons `/api/ijk/hitung` + `pksId, nomorPks, pksVersi, jenis (CAC/CBC), plafond, tenorBulan`; engine tak terjangkau → 502 |
 | POST | `/api/permohonan` | Submit (web), 201. Tanpa `X-User` → 401. IFG ID gagal → 502 (tidak ada yang disimpan) |
@@ -75,6 +90,16 @@ Response (ringkas):
 | GET | `/api/audit?entitas=&entitasId=` | Audit trail |
 | GET | `/api/integration-log?kode=&limit=50` | Log integrasi per percobaan, terbaru dulu: `[{id, kodeKoneksi, endpoint, metode, requestBody, responseBody, httpStatus, sukses, latencyMs, correlationId, waktu}]` |
 | POST | `/api/ifgid/cif` | Uji pembentukan CIF lewat koneksi `IFG_ID` aktif. Body `{ "nik", "nama" }` → `{ cif, sumber, endpoint }`; gagal setelah retry → 502 |
+
+`GET /api/audit` (tambahan A6): filter opsional `entitas`, `entitasId`, `aksi`, `user`; paging `page` (mulai 0, default 0)
+dan `size` (default 50, maks 200); urut terbaru dulu. Respons array `[{id, entitas, entitasId, aksi, user, sebelum, sesudah,
+correlationId, waktu}]`; total baris di header `X-Total-Count`.
+`GET /api/integration-log` (tambahan A6): filter opsional `sukses` (true/false) dan `correlationId`, paging `page` (mulai 0;
+`limit` = ukuran halaman); respons tetap array, total baris di header `X-Total-Count`.
+
+`GET /api/ods/nasabah` (tambahan A5): tanpa `nik` → semua baris, urut NIK; `nik` bukan 16 digit → 400; ODS tak terbaca
+setelah retry → 502. `outstanding` dalam rupiah utuh. Setiap query menulis `integration_log` (`kodeKoneksi` `ODS_SOURCE`,
+`metode` `SQL`).
 
 IFG ID (WireMock): `POST {IFG_ID}/ifgid/v1/cif` body `{ "nik": "...", "nama": "..." }` → `{ "cif": "CIF-A-...", "sumber": "IFG-ID-A" }`.
 Endpoint B mengembalikan prefix `CIF-B-` dan `"sumber": "IFG-ID-B"`. Health: `GET {IFG_ID}/health`.
@@ -167,3 +192,10 @@ Mapping COA (dummy, di `application.yml` masing-masing):
 ## 6. Admin (hanya profil `docker`/`demo`)
 `POST /api/admin/reset-demo` di ketiga service: hapus data transaksi dan process instance Flowable, kembalikan
 konfigurasi ke seed (originasi), lalu terbitkan `config.changed`. Dipakai `scripts/reset-demo.sh`.
+
+Tambahan A6 (originasi): butuh role `ADMIN_KONFIGURASI` (selain itu 403; `scripts/reset-demo.sh` sudah mengirimnya);
+di luar profil `docker`/`demo` → 404. Respons `{ permohonanDihapus, prosesFlowableDihapus, configChanged: ["PKS:1", …] }`.
+Semua tabel originasi dikosongkan lalu diisi ulang dari `V2__seed.sql` (PKS, matriks, Connection Registry = versi 1;
+draft, audit, integration log, outbox, penomoran kosong; satu baris audit `RESET_DEMO`). `config.changed` diterbitkan
+untuk setiap PKS, proses matriks, dan kode koneksi. `permohonan.id` **tidak** diulang dari 1 (sequence dilanjutkan) agar
+tidak bertabrakan dengan data di service lain; nomor `PRM/...` mulai lagi dari `000001`.

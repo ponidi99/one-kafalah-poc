@@ -134,6 +134,16 @@ public class PksService {
 		return mapper.writeValueAsString(s);
 	}
 
+	/** Snapshot versi PKS yang dipakai saat submit (bukan versi aktif sekarang) – untuk event saat persetujuan selesai. */
+	public record VersiSnapshot(Long pksVersiId, Integer versi, JsonNode params) {
+	}
+
+	VersiSnapshot snapshotVersi(Long pksVersiId) {
+		PksVersi v = versiRepository.findById(pksVersiId)
+			.orElseThrow(() -> new IllegalStateException("pks_versi " + pksVersiId + " tidak ditemukan."));
+		return new VersiSnapshot(v.getId(), v.getVersi(), mapper.readTree(v.getParams()));
+	}
+
 	/** Nomor versi untuk {@code pks_versi.id} (null bila tidak ada). */
 	Integer versiDari(Long pksVersiId) {
 		return versiRepository.findById(pksVersiId).map(PksVersi::getVersi).orElse(null);
